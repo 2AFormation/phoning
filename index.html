@@ -266,6 +266,10 @@ dialog.fnew::backdrop{background:rgba(0,0,0,.45)}
 .lg .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 /* ---------- présentation v8 */
 .list li.go{cursor:pointer;border-radius:12px;margin-inline:-8px;padding-inline:8px}
+.list li.fbloc{padding:14px 0 4px;font-weight:700;font-size:.85rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.fnote{margin-top:4px;white-space:pre-wrap}
+.fnoted{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.chk.so{opacity:.6}
 .list li.go:hover{background:var(--soft)}
 .list li.go.new{background:color-mix(in srgb,var(--ok) 10%,transparent)}
 .chev{font-size:26px;line-height:1;color:var(--muted);flex:none;margin-left:2px}
@@ -530,7 +534,7 @@ dialog.fnew::backdrop{background:rgba(0,0,0,.45)}
 <div class="toast" id="toast" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=2"></script>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=23"></script>
 <script src="emargement.js?v=18"></script>
 <script src="questionnaire.js?v=19"></script>
 <script src="bilans.js?v=22"></script>

@@ -659,12 +659,32 @@ function exportClients() { dlCsv('clients_2A_Travail_' + today + '.csv', [['Rubr
 
 // ----- formations
 const FSTAT = ['À préparer', 'Dates fixées', 'En cours', 'Terminée', 'Annulée'];
-const FTEMPLATE = ['Convention signée reçue', 'Dates, lieu et nombre de participants confirmés', 'Programme et fiche pédagogique du devis signé retrouvés', 'Liste des participants et questionnaires reçus', 'Documents de session préparés (convocations, émargements)', 'Documents contrôlés par Antoine ou Alexandre (intitulé, dates, horaires, lieu, prix, objectifs)', 'Documents envoyés au client', 'Formation réalisée', 'Émargements et évaluations récupérés', 'Certificats et attestations envoyés', 'Facture émise', 'Fiche de synthèse envoyée au client (sous 8 jours après la session)', 'Évaluation à froid envoyée'];
+const FTEMPLATE = [
+  ['avant', 'Analyse du besoin faite'],
+  ['avant', 'Devis signé et programme réellement envoyé retrouvés'],
+  ['avant', 'Convention signée reçue, programme joint, CGV'],
+  ['avant', 'Dates, lieu, horaires et nombre de participants confirmés'],
+  ['avant', 'Liste des participants et positionnements reçus'],
+  ['avant', 'Documents de session préparés (convocations, règlement intérieur, programme, émargements de secours)'],
+  ['avant', 'Documents contrôlés par Antoine ou Alexandre (intitulé, dates, horaires, lieu, prix, objectifs)'],
+  ['avant', 'Documents envoyés au client (convocations, programme, règlement intérieur)'],
+  ['pendant', 'Émargements de toutes les demi-journées clôturés'],
+  ['pendant', 'Évaluation des acquis faite'],
+  ['pendant', 'Évaluation à chaud recueillie'],
+  ['apres', 'Certificats de réalisation envoyés'],
+  ['apres', 'Facture émise'],
+  ['apres', 'Fiche de synthèse envoyée au client (sous 8 jours après la session)'],
+  ['apres', 'Copie des émargements envoyée (seulement si l’établissement ou l’OPCO la demande)'],
+  ['apres', 'Attestation de fin de formation (seulement si la convention la prévoit)'],
+  ['apres', 'Évaluation à froid envoyée vers J+90 (stagiaires et établissement)']
+];
+const FBLOCS = { avant: 'Avant la formation', pendant: 'Pendant la formation', apres: 'Après la formation', '': 'Autres étapes' };
+const fOk = i => !!(i.fait || i.sans_objet);
 const fItems = id => FI.filter(i => i.formation_id === id).sort((a, b) => a.ordre - b.ordre);
 const fDates = f => f.dates_txt || (f.date_debut ? fr(f.date_debut) + (f.date_fin && f.date_fin !== f.date_debut ? ' au ' + fr(f.date_fin) : '') : 'Dates à fixer');
 const fActive = f => f.statut !== 'Terminée' && f.statut !== 'Annulée';
 const fSort = (a, b) => (a.date_debut || '9999').localeCompare(b.date_debut || '9999') || (a.cree_le || '').localeCompare(b.cree_le || '');
-const fNext = f => fItems(f.id).find(i => !i.fait);
+const fNext = f => fItems(f.id).find(i => !fOk(i));
 const LGS = ['À réserver', 'Réservé', 'Pas besoin'];
 function lgChip(f) { const s = f.logement_statut; return s === 'Réservé' ? '<span class="chip ok">Logement réservé</span>' : s === 'À réserver' ? '<span class="chip late">Logement à réserver</span>' : ''; }
 
@@ -680,7 +700,7 @@ const fRecs = id => DE.filter(d => d.formation_id === id && d.categorie === REC)
 const fRecTotal = id => fRecs(id).reduce((s, d) => s + (+d.montant || 0), 0);
 const fTotal = id => fDeps(id).reduce((s, d) => s + (+d.montant || 0), 0);
 function fTabsHtml(f) {
-  const it = fItems(f.id), d = it.filter(i => i.fait).length, n = fDeps(f.id).length;
+  const it = fItems(f.id), d = it.filter(fOk).length, n = fDeps(f.id).length;
   const T = [['infos', 'Infos', ''], ['etapes', 'Étapes', d + '/' + it.length], ['emarg', 'Émargement', typeof EMG !== 'undefined' && EMG.aujourdhui(f.code_session) ? 'aujourd’hui' : ''], ['deroule', 'Déroulé', ''], ['bilans', 'Bilans', ''], ['convoc', 'Convocations', ''], ['logement', 'Logement', f.logement_statut === 'Réservé' ? '✓' : ''], ['depenses', 'Dépenses', n ? eur(fTotal(f.id)).replace(/\s?€/, ' €') : '']];
   return '<div class="row seg ftabs" id="f_tabs">' + T.map(([k, l, x]) => '<button type="button" data-ft-go="' + k + '" aria-pressed="' + (fTab === k) + '">' + l + (x ? ' <span class="num">' + esc(x) + '</span>' : '') + '</button>').join('') + '</div>';
 }
@@ -870,7 +890,7 @@ const daysTo = d => Math.round((new Date(d + 'T12:00:00') - new Date(today + 'T1
 function fRappels(f) {
   if (!f || !fActive(f) || !dateOnly(f.date_debut)) return [];
   const j = daysTo(dateOnly(f.date_debut)); if (j < 0) return [];
-  return RAPPELS.filter(([k, s, re]) => j <= s && fItems(f.id).some(i => re.test(i.libelle) && !i.fait)).map(r => ({ f, j, txt: r[3] }));
+  return RAPPELS.filter(([k, s, re]) => j <= s && fItems(f.id).some(i => re.test(i.libelle) && !fOk(i))).map(r => ({ f, j, txt: r[3] }));
 }
 function remLine(f) {
   const R = fRappels(f); if (!R.length) return '';
@@ -1119,7 +1139,7 @@ document.addEventListener('click', e => { if (e.target.closest && e.target.close
 function fDupDialog(f) {
   const old = $('fDupDlg'); if (old) old.remove();
   const dlg = document.createElement('dialog'); dlg.id = 'fDupDlg'; dlg.className = 'fnew';
-  dlg.innerHTML = '<form id="fDupF" class="card" style="display:flex;flex-direction:column;gap:10px"><h2>Dupliquer la formation</h2><p class="muted small" style="margin:0">Pour <b>' + esc(f.client || 'cette structure') + '</b>. Tarif, lieu, charges et répartition sont repris ; les 13 étapes repartent à zéro.</p>' +
+  dlg.innerHTML = '<form id="fDupF" class="card" style="display:flex;flex-direction:column;gap:10px"><h2>Dupliquer la formation</h2><p class="muted small" style="margin:0">Pour <b>' + esc(f.client || 'cette structure') + '</b>. Tarif, lieu, charges et répartition sont repris ; les étapes repartent à zéro.</p>' +
     '<label class="f">Intitulé<input id="fd_int" required autocomplete="off" value="' + esc(f.intitule) + '"></label>' +
     '<div class="row"><label class="f">Premier jour<input type="date" id="fd_d1" required></label><label class="f">Dernier jour<input type="date" id="fd_d2"></label></div>' +
     '<div class="row"><label class="f">Tarif (€)<input id="fd_prix" inputmode="decimal" autocomplete="off" value="' + esc(f.prix || '') + '"></label><label class="f">Lieu<input id="fd_lieu" autocomplete="off" value="' + esc(f.lieu || '') + '"></label></div>' +
@@ -1134,7 +1154,7 @@ function fDupDialog(f) {
 }
 
 function fBlock(f) {
-  const it = fItems(f.id), d = it.filter(i => i.fait).length, nx = fNext(f);
+  const it = fItems(f.id), d = it.filter(fOk).length, nx = fNext(f);
   return '<div class="panel"><div class="row" style="justify-content:space-between"><h2>' + esc(f.intitule) + '</h2><div class="row" style="gap:6px">' + (typeof EMG !== 'undefined' && EMG.aujourdhui(f.code_session) ? '<span class="chip soon">Émargement aujourd’hui</span>' : '') + lgChip(f) + '<span class="chip">' + esc(f.statut) + '</span></div></div><div class="muted">' + esc([f.client, fDates(f), f.lieu].filter(Boolean).join(' · ')) + (f.responsable ? ' · Responsable : ' + esc(f.responsable) : '') + '</div>' +
     remLine(f) + payLine(f) + '<div class="gauge" style="margin:10px 0"><i style="width:' + (it.length ? d / it.length * 100 : 0) + '%"></i></div><div class="row" style="justify-content:space-between"><span class="small">' + d + ' / ' + it.length + ' étapes' + (nx ? ' · <b>Prochaine :</b> ' + esc(nx.libelle) : it.length ? ' · tout est fait' : '') + (fDeps(f.id).length ? ' · Dépenses : <b>' + eur(fTotal(f.id)) + '</b>' : '') + (+f.prix ? ' · Reste à partager : <b>' + eur(gainCalc(f).reste) + '</b>' : '') + (fSolde(f) ? ' · <span class="chip ok">Soldée</span>' : '') + '</span><button data-fopen="' + esc(f.id) + '">Ouvrir</button></div></div>';
 }
@@ -1148,11 +1168,25 @@ async function fCreate(o) {
   if (!o || o.target) o = {};
   const f = { id: uid(), intitule: o.intitule || 'Nouvelle formation', client: o.client || '', dates_txt: '', date_debut: o.d1 || null, date_fin: o.d2 || o.d1 || null, lieu: o.lieu || '', prix: o.prix || null, participants: '', responsable: me.prenom || '', statut: 'À préparer', notes: '', logement_statut: 'À réserver', logement_infos: '', logement_par: '', cree_le: nowIso(), maj: nowIso() };
   if (o.taux != null) f.taux_charges = o.taux; if (o.part != null) f.part_alexandre = o.part; if (o.resp) f.responsable = o.resp;
-  const items = FTEMPLATE.map((l, i) => ({ id: uid(), formation_id: f.id, libelle: l, ordre: i + 1, fait: false, fait_le: null, fait_par: '' }));
+  const items = FTEMPLATE.map(([b, l], i) => ({ id: uid(), formation_id: f.id, libelle: l, ordre: i + 1, fait: false, fait_le: null, fait_par: '', bloc: b, note: '', note_par: '', note_le: null, sans_objet: false }));
   FO.push(f); FI.push(...items); fOpen = f.id; location.hash = 'formations'; renderFormations(); fCardRender();
   if (await persist({ table: 'formations', op: 'upsert', row: { ...f } }, () => { FO = FO.filter(x => x.id !== f.id); FI = FI.filter(i => i.formation_id !== f.id); fOpen = null; renderFormations(); })) await persist({ table: 'formation_items', op: 'upsert', row: items.map(i => ({ ...i })) });
 }
-function fItemsHtml(f) { return fItems(f.id).map(i => '<li><button class="chk' + (i.fait ? ' on' : '') + '" data-fitem="' + esc(i.id) + '" aria-label="' + (i.fait ? 'Décocher' : 'Cocher') + '">' + (i.fait ? '✓' : '') + '</button><div><span' + (i.fait ? ' style="text-decoration:line-through;opacity:.6"' : '') + '>' + esc(i.libelle) + '</span>' + (i.fait && i.fait_par ? '<div class="muted small">fait par ' + esc(i.fait_par) + (i.fait_le ? ' le ' + fr(i.fait_le.slice(0, 10)) : '') + '</div>' : '') + '</div><button data-fdel="' + esc(i.id) + '" aria-label="Retirer cette étape">×</button></li>').join(''); }
+let fNoteOpen = null;
+function fItemsHtml(f) {
+  const L = fItems(f.id), blocs = L.some(i => i.bloc); let cur = null;
+  return L.map(i => {
+    let h = '';
+    if (blocs && (i.bloc || '') !== cur) { cur = i.bloc || ''; h += '<li class="fbloc">' + esc(FBLOCS[cur] || FBLOCS['']) + '</li>'; }
+    const barre = fOk(i) ? ' style="text-decoration:line-through;opacity:.6"' : '';
+    h += '<li><button class="chk' + (i.fait ? ' on' : '') + (i.sans_objet ? ' so' : '') + '" data-fitem="' + esc(i.id) + '" aria-label="' + (i.sans_objet ? 'Étape sans objet' : i.fait ? 'Décocher' : 'Cocher') + '">' + (i.fait ? '✓' : i.sans_objet ? '–' : '') + '</button><div><span' + barre + '>' + esc(i.libelle) + '</span>' + (i.sans_objet ? ' <span class="chip">Sans objet</span>' : '') +
+      (i.fait && i.fait_par ? '<div class="muted small">fait par ' + esc(i.fait_par) + (i.fait_le ? ' le ' + fr(i.fait_le.slice(0, 10)) : '') + '</div>' : '') +
+      (i.note && fNoteOpen !== i.id ? '<div class="small fnote">📝 ' + esc(i.note) + '<span class="muted"> · ' + esc(i.note_par || '') + (i.note_le ? ' le ' + fr(i.note_le.slice(0, 10)) : '') + '</span></div>' : '') +
+      (fNoteOpen === i.id ? '<div class="fnoted"><label class="f">Note sur cette étape<textarea id="fn_txt" rows="3" maxlength="1000" placeholder="ex. devis jamais renvoyé signé : la convention signée du 27/03 fait foi">' + esc(i.note || '') + '</textarea></label><div class="row"><button type="button" class="primary" data-fnsave="' + esc(i.id) + '">Enregistrer la note</button><button type="button" data-fnso="' + esc(i.id) + '">' + (i.sans_objet ? 'Remettre à faire' : 'Sans objet') + '</button><button type="button" data-fncancel="1">Annuler</button></div><div class="muted small">« Sans objet » : l’étape compte comme faite ; la note doit dire pourquoi.</div></div>' : '') +
+      '</div><button data-fnote="' + esc(i.id) + '" aria-label="Note sur cette étape">📝</button><button data-fdel="' + esc(i.id) + '" aria-label="Retirer cette étape">×</button></li>';
+    return h;
+  }).join('');
+}
 // sous-onglet « Émargement » de la fiche formation (emargement.js)
 function fEmg(f) {
   const el = $('f_emg'); if (!el) return;
@@ -1217,10 +1251,23 @@ function fCardRender() {
   fSuiviInit(f);
   $('f_save').onclick = async () => { const d1 = $('f_d1').value, d2 = $('f_d2').value; Object.assign(f, { intitule: $('f_int').value.trim() || f.intitule, client: $('f_cli').value.trim(), dates_txt: $('f_dt').value.trim(), date_debut: d1 || null, date_fin: d2 || null, lieu: $('f_lieu').value.trim(), code_session: $('f_code').value.trim().toUpperCase() || null, participants: $('f_part').value.trim(), responsable: $('f_resp').value, statut: $('f_stat').value, notes: $('f_notes').value.trim(), logement_infos: $('f_lgi').value.trim(), maj: nowIso() }); if (await persist({ table: 'formations', op: 'upsert', row: { ...f } })) toast('Enregistré'); };
   $('f_del').onclick = async () => { if (!arm) { arm = true; $('f_del').textContent = 'Confirmer la suppression'; return; } FO = FO.filter(x => x.id !== f.id); FI = FI.filter(i => i.formation_id !== f.id); fOpen = null; renderFormations(); await persist({ table: 'formations', op: 'delete', key: 'id', val: f.id }); };
-  $('f_addi').onclick = async () => { const l = $('f_new').value.trim(); if (!l) return; const it = { id: uid(), formation_id: f.id, libelle: l, ordre: Math.max(0, ...fItems(f.id).map(i => i.ordre)) + 1, fait: false, fait_le: null, fait_par: '' }; FI.push(it); $('f_new').value = ''; $('fItems').innerHTML = fItemsHtml(f); await persist({ table: 'formation_items', op: 'upsert', row: { ...it } }); };
+  $('f_addi').onclick = async () => { const l = $('f_new').value.trim(); if (!l) return; const it = { id: uid(), formation_id: f.id, libelle: l, ordre: Math.max(0, ...fItems(f.id).map(i => i.ordre)) + 1, fait: false, fait_le: null, fait_par: '', bloc: '', note: '', note_par: '', note_le: null, sans_objet: false }; FI.push(it); $('f_new').value = ''; $('fItems').innerHTML = fItemsHtml(f); await persist({ table: 'formation_items', op: 'upsert', row: { ...it } }); };
   $('fItems').onclick = async e => {
-    const c = e.target.closest('[data-fitem]'), d = e.target.closest('[data-fdel]');
-    if (c) { const i = FI.find(x => x.id === c.dataset.fitem); if (!i) return; i.fait = !i.fait; i.fait_le = i.fait ? nowIso() : null; i.fait_par = i.fait ? me.prenom : ''; $('fItems').innerHTML = fItemsHtml(f); fTabsRefresh(f); await persist({ table: 'formation_items', op: 'upsert', row: { ...i } }, () => { i.fait = !i.fait; $('fItems').innerHTML = fItemsHtml(f); }); }
+    const c = e.target.closest('[data-fitem]'), d = e.target.closest('[data-fdel]'), nb = e.target.closest('[data-fnote]'), ns = e.target.closest('[data-fnsave]'), nso = e.target.closest('[data-fnso]');
+    const redraw = () => { $('fItems').innerHTML = fItemsHtml(f); fTabsRefresh(f); const t = $('fn_txt'); if (t) t.focus(); };
+    if (e.target.closest('[data-fncancel]')) { fNoteOpen = null; redraw(); return; }
+    if (nb) { fNoteOpen = fNoteOpen === nb.dataset.fnote ? null : nb.dataset.fnote; redraw(); return; }
+    if (ns || nso) {
+      const i = FI.find(x => x.id === (ns ? ns.dataset.fnsave : nso.dataset.fnso)); if (!i) return;
+      const txt = ($('fn_txt') ? $('fn_txt').value : '').trim(), prev = { ...i };
+      if (nso && !i.sans_objet && !txt) { toast('Écrivez d’abord pourquoi cette étape est sans objet.'); if ($('fn_txt')) $('fn_txt').focus(); return; }
+      if (txt !== (i.note || '')) { i.note = txt; i.note_par = txt ? me.prenom : ''; i.note_le = txt ? nowIso() : null; }
+      if (nso) { i.sans_objet = !i.sans_objet; if (i.sans_objet) { i.fait = false; i.fait_le = null; i.fait_par = ''; } }
+      fNoteOpen = null; redraw();
+      if (await persist({ table: 'formation_items', op: 'upsert', row: { ...i } }, () => { Object.assign(i, prev); redraw(); })) toast(nso ? (i.sans_objet ? 'Étape notée sans objet' : 'Étape remise à faire') : 'Note enregistrée');
+      return;
+    }
+    if (c) { const i = FI.find(x => x.id === c.dataset.fitem); if (!i) return; if (i.sans_objet) { toast('Étape sans objet : ouvrez 📝 puis « Remettre à faire ».'); return; } i.fait = !i.fait; i.fait_le = i.fait ? nowIso() : null; i.fait_par = i.fait ? me.prenom : ''; $('fItems').innerHTML = fItemsHtml(f); fTabsRefresh(f); await persist({ table: 'formation_items', op: 'upsert', row: { ...i } }, () => { i.fait = !i.fait; $('fItems').innerHTML = fItemsHtml(f); }); }
     if (d) { FI = FI.filter(x => x.id !== d.dataset.fdel); $('fItems').innerHTML = fItemsHtml(f); await persist({ table: 'formation_items', op: 'delete', key: 'id', val: d.dataset.fdel }); }
   };
 }
