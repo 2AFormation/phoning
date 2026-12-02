@@ -614,6 +614,7 @@ const ordreFor = rub => rub === ARCH ? 900 + CLI.filter(r => r.rubrique === ARCH
 function cItem(r) {
   const q = dateOnly(r.quand);
   return '<li class="cli"><div><b class="cli-n">' + esc(r.structure) + '</b>' + (r.prochaine_action ? '<div class="pa"><span class="pa-q">' + esc(r.qui || 'À faire') + '</span>' + esc(r.prochaine_action) + '</div>' : '') + (r.ou_on_en_est ? '<div class="small muted" style="white-space:pre-wrap">' + esc(r.ou_on_en_est) + '</div>' : '') +
+    (+r.montant || r.periode ? '<div class="small" style="margin-top:2px">' + (+r.montant ? '<b class="num">' + eur0(+r.montant) + '</b>' : '') + (+r.montant && r.periode ? ' · ' : '') + (r.periode ? 'souhaité en ' + esc(moisLib(r.periode)) : '') + '</div>' : '') +
     '<div class="muted small">' + esc(r.contact || '') + (r.maj_par ? ' · mis à jour par ' + esc(r.maj_par) + (r.maj ? ', ' + rel(String(r.maj).slice(0, 10)).toLowerCase() : '') : '') + '</div></div>' +
     (q ? dueChip(q) : r.quand ? '<span class="chip">' + esc(r.quand) + '</span>' : '') + (TRAVAIL_OK ? '<button data-treq="' + esc(r.structure) + '">Demande</button>' : '') + (CLI_EDIT ? '<button data-copen="' + r.id + '">Modifier</button>' : '') + '</li>';
 }
@@ -642,11 +643,12 @@ function cCardRender() {
     '<div class="row"><label class="f">Qui<input id="c_qui" list="c_quiL" value="' + esc(r.qui) + '"><datalist id="c_quiL">' + Object.values(MEMBRES).map(p => '<option value="' + esc(p) + '">').join('') + '<option value="Alexandre → Antoine"></datalist></label>' +
     '<label class="f">Quand (date)<input type="date" id="c_date" value="' + esc(q) + '"></label><label class="f">ou texte libre<input id="c_txt" value="' + esc(q ? '' : r.quand) + '"></label></div>' +
     '<label class="f">Contact<textarea id="c_ct" rows="2">' + esc(r.contact) + '</textarea></label>' +
+    '<div class="row"><label class="f">Montant du devis (€)<input id="c_mt" inputmode="decimal" autocomplete="off" placeholder="ex. 4500" value="' + (+r.montant ? esc(String(+r.montant).replace('.', ',')) : '') + '"></label><label class="f">Période souhaitée<input type="month" id="c_per" value="' + esc(r.periode || '') + '"></label></div>' +
     '<div class="row" style="justify-content:flex-end">' + (isNew || !TRAVAIL_OK ? '' : '<button id="c_form">Créer la formation</button>') + '<button id="c_close">Fermer</button><button class="primary" id="c_save">Enregistrer</button></div></div>';
   $('c_close').onclick = () => { cOpen = null; renderClients(); };
   if ($('c_form')) $('c_form').onclick = () => fNewDialog(r.structure);
   $('c_save').onclick = async () => {
-    const row = { rubrique: $('c_rub').value, structure: $('c_str').value.trim(), ou_on_en_est: $('c_ou').value.trim(), prochaine_action: $('c_pa').value.trim(), qui: $('c_qui').value.trim(), quand: $('c_date').value || $('c_txt').value.trim(), contact: $('c_ct').value.trim(), maj: nowIso(), maj_par: me.prenom };
+    const row = { rubrique: $('c_rub').value, structure: $('c_str').value.trim(), ou_on_en_est: $('c_ou').value.trim(), prochaine_action: $('c_pa').value.trim(), qui: $('c_qui').value.trim(), quand: $('c_date').value || $('c_txt').value.trim(), contact: $('c_ct').value.trim(), montant: (v => v > 0 ? Math.round(v * 100) / 100 : null)(num($('c_mt').value)), periode: /^\d{4}-\d{2}$/.test($('c_per').value) ? $('c_per').value : null, maj: nowIso(), maj_par: me.prenom };
     if (!row.structure) { toast('Indiquez le nom de la structure.'); return; }
     $('c_save').disabled = true;
     if (isNew) { row.ordre = ordreFor(row.rubrique); const { data, error } = await sb.from('clients').insert(row).select().single(); if (error || !data) { toast('Enregistrement impossible pour le moment : réessayez.'); $('c_save').disabled = false; return; } CLI.push(data); }
@@ -655,7 +657,7 @@ function cCardRender() {
   };
 }
 function dlCsv(name, lines) { const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }); const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(l.href), 4000); }
-function exportClients() { dlCsv('clients_2A_Travail_' + today + '.csv', [['Rubrique', 'Structure', 'Où on en est', 'Prochaine action', 'Qui', 'Quand', 'Contact', 'Mis à jour par', 'Mis à jour le'].join(';')].concat(CLI.slice().sort((a, b) => a.ordre - b.ordre).map(r => [r.rubrique, r.structure, r.ou_on_en_est, r.prochaine_action, r.qui, r.quand, r.contact, r.maj_par, r.maj ? String(r.maj).slice(0, 10) : ''].map(csvCell).join(';')))); toast('Clients exportés'); }
+function exportClients() { dlCsv('clients_2A_Travail_' + today + '.csv', [['Rubrique', 'Structure', 'Où on en est', 'Prochaine action', 'Qui', 'Quand', 'Contact', 'Montant du devis', 'Période souhaitée', 'Mis à jour par', 'Mis à jour le'].join(';')].concat(CLI.slice().sort((a, b) => a.ordre - b.ordre).map(r => [r.rubrique, r.structure, r.ou_on_en_est, r.prochaine_action, r.qui, r.quand, r.contact, +r.montant ? String(+r.montant).replace('.', ',') : '', r.periode || '', r.maj_par, r.maj ? String(r.maj).slice(0, 10) : ''].map(csvCell).join(';')))); toast('Clients exportés'); }
 
 // ----- formations
 const FSTAT = ['À préparer', 'Dates fixées', 'En cours', 'Terminée', 'Annulée'];
@@ -1341,6 +1343,53 @@ function mjFunnel() {
   $('mjFunS').textContent = 'Depuis le 1er janvier ' + an;
   return S.map(([l, v]) => '<div class="fr"><span class="small">' + l + '</span><span class="bc-g"><i style="width:' + Math.max(v ? 1.5 : 0, Math.round(v / mx * 1000) / 10) + '%"></i></span><b>' + v + '</b></div>').join('');
 }
+const MOIS_C = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const moisLib = ym => { const m = +String(ym || '').slice(5, 7); return m ? MOIS[m - 1] + ' ' + String(ym).slice(0, 4) : ''; };
+let moisOpen = '';
+function mjAnnee() {
+  if (!TRAVAIL_OK) return false;
+  const cur = +today.slice(0, 4), mo = +today.slice(5, 7), Y = [cur, cur + 1].includes(+ls.yv) ? +ls.yv : (mo >= 9 ? cur + 1 : cur);
+  $('mjYearT').textContent = 'Cap sur ' + Y;
+  $('mjYearSeg').innerHTML = [cur, cur + 1].map(a => '<button type="button" data-yv="' + a + '" aria-pressed="' + (a === Y) + '">' + a + '</button>').join('');
+  const sign = FO.filter(f => f.statut !== 'Annulée' && fAn(f) === Y), sig = sign.reduce((s, f) => s + (+f.prix || 0), 0);
+  const devAll = CLI.filter(r => /^Devis (envoyés|acceptés)/i.test(r.rubrique || '')), devY = devAll.filter(r => !r.periode || String(r.periode).slice(0, 4) === String(Y));
+  const dv = devY.reduce((s, r) => s + (+r.montant || 0), 0), sansP = devY.filter(r => !r.periode).length, sansM = devAll.filter(r => !(+r.montant)).length;
+  const objCA = Math.round(2 * objectif() / 0.72 / 1000) * 1000, reste = Math.max(0, objCA - sig - dv), pc = v => Math.min(100, Math.round(v / objCA * 1000) / 10);
+  const acc = devY.filter(r => /^Devis acceptés/i.test(r.rubrique || '')).length;
+  $('mjYearObj').textContent = 'Objectif : ' + eur0(objectif()) + ' chacun à partager, soit environ ' + eur0(objCA) + ' de chiffre d’affaires (charges de 28 % comprises, hors dépenses).';
+  $('mjYear3').innerHTML = '<div class="y-s"><span class="k-t">Signé</span><span class="k-n">' + eur0(sig) + '</span><span class="small">' + pl(sign.length, 'formation') + ' · ' + Math.round(sig / objCA * 100) + ' % de l’objectif</span></div>' +
+    '<div class="y-d"><span class="k-t">En devis</span><span class="k-n">' + eur0(dv) + '</span><span class="small">' + pl(devY.length - acc, 'devis en attente', 'devis en attente') + (acc ? ' · ' + acc + ' accepté' + (acc > 1 ? 's' : '') + ' sans dates' : '') + (sansP ? ' · dont ' + sansP + ' sans période' : '') + '</span></div>' +
+    '<div class="y-r"><span class="k-t">Reste à trouver</span><span class="k-n">' + eur0(reste) + '</span><span class="small">même si tous les devis sont signés</span></div>';
+  $('mjYearBar').innerHTML = '<i class="s" style="width:' + pc(sig) + '%"></i><i class="d" style="width:' + pc(dv) + '%"></i>';
+  const cells = [];
+  for (let m = 1; m <= 12; m++) {
+    const ym = Y + '-' + String(m).padStart(2, '0'), fs = sign.filter(f => String(f.date_debut).slice(0, 7) === ym), ds = devY.filter(r => r.periode === ym);
+    const past = Y < cur || (Y === cur && m < mo), cl = fs.length ? 's' : ds.length ? 'd' : 'v', mt = fs.reduce((s, f) => s + (+f.prix || 0), 0) + ds.reduce((s, r) => s + (+r.montant || 0), 0);
+    const det = [fs.length ? pl(fs.length, 'formation') : '', ds.length ? pl(ds.length, 'devis', 'devis') : ''].filter(Boolean).join(' · ') || (past ? 'passé' : 'libre');
+    cells.push({ ym, fs, ds, past, html: '<button type="button" class="ym ' + cl + (past ? ' past' : '') + '" data-ym="' + ym + '" aria-pressed="' + (moisOpen === ym) + '"><b>' + MOIS_C[m - 1] + '</b><span class="num">' + (mt ? eur0(mt) : '—') + '</span><span class="yd">' + det + '</span></button>' });
+  }
+  $('mjMois').innerHTML = cells.map(c => c.html).join('');
+  const op = cells.find(c => c.ym === moisOpen);
+  $('mjMoisD').innerHTML = op ? '<ul class="list">' + op.fs.map(f => '<li class="go" data-fopen="' + esc(f.id) + '"><div><b>' + esc(f.intitule) + '</b><div class="muted small">' + esc([f.client, fDates(f), f.responsable || 'sans formateur'].filter(Boolean).join(' · ')) + '</div></div><b class="num small">' + (+f.prix ? eur0(+f.prix) : '') + '</b></li>').join('') +
+    op.ds.map(r => '<li class="go" data-href="#clients"><div><b>' + esc(r.structure) + '</b><div class="muted small">Devis ' + (/^Devis acceptés/i.test(r.rubrique || '') ? 'accepté' : 'en attente') + '</div></div><b class="num small">' + (+r.montant ? eur0(+r.montant) : '') + '</b></li>').join('') + (op.fs.length || op.ds.length ? '' : '<li class="muted small">Rien de prévu en ' + esc(moisLib(op.ym)) + '.</li>') + '</ul>' : '';
+  const w = [], sansR = sign.filter(f => fActive(f) && !String(f.responsable || '').trim()), aRel = devAll.filter(r => /^Devis envoyés/i.test(r.rubrique || '') && dateOnly(r.quand) && dateOnly(r.quand) <= today);
+  const cRel = CLI.filter(r => r.rubrique !== ARCH && /à relancer/i.test(r.rubrique || '') && String(r.rubrique).includes(String(Y)));
+  if (sansR.length) w.push('<li class="go" data-href="#formations"><span class="chip late">Formateur</span><div><b>' + pl(sansR.length, 'formation') + ' sans formateur</b><div class="muted small">' + esc([...new Set(sansR.map(f => MOIS[+String(f.date_debut).slice(5, 7) - 1]))].join(', ')) + '</div></div><span class="chev" aria-hidden="true">›</span></li>');
+  if (aRel.length) w.push('<li class="go" data-href="#clients"><span class="chip dec">Devis</span><div><b>' + pl(aRel.length, 'devis', 'devis') + ' à relancer</b><div class="muted small">date de relance passée</div></div><span class="chev" aria-hidden="true">›</span></li>');
+  if (cRel.length) w.push('<li class="go" data-href="#clients"><span class="chip">Clients</span><div><b>' + pl(cRel.length, 'client') + ' à relancer pour ' + Y + '</b><div class="muted small">rubrique « ' + esc(cRel[0].rubrique) + ' »</div></div><span class="chev" aria-hidden="true">›</span></li>');
+  if (sansM) w.push('<li class="go" data-href="#clients"><span class="chip">Montants</span><div><b>' + pl(sansM, 'devis', 'devis') + ' sans montant</b><div class="muted small">à compléter dans la fiche client (montant et période)</div></div><span class="chev" aria-hidden="true">›</span></li>');
+  const vides = cells.filter(c => !c.past && !c.fs.length && !c.ds.length).map(c => +c.ym.slice(5, 7)), plages = [];
+  vides.forEach(m => { const l = plages[plages.length - 1]; if (l && l[1] === m - 1) l[1] = m; else plages.push([m, m]); });
+  if (plages.length) w.push('<li><span class="chip">Calendrier</span><div><b>Aucune formation ni devis</b><div class="muted small">' + esc(plages.map(([a, b]) => a === b ? MOIS[a - 1] : MOIS[a - 1] + ' à ' + MOIS[b - 1]).join(', ')) + '</div></div></li>');
+  $('mjWatchN').textContent = w.length; $('mjWatchN').hidden = !w.length;
+  $('mjWatch').innerHTML = w.join('') || '<li class="muted">Rien à signaler.</li>';
+  const dl = devY.slice().sort((a, b) => (a.periode || '9999').localeCompare(b.periode || '9999') || (+b.montant || 0) - (+a.montant || 0));
+  $('mjDevis').innerHTML = dl.slice(0, 4).map(r => { const ok = /^Devis acceptés/i.test(r.rubrique || ''), q = dateOnly(r.quand), late = !ok && q && q <= today;
+    return '<li class="go" data-href="#clients"><div><b>' + esc(r.structure) + '</b><div class="muted small">' + esc([ok ? 'accepté, dates à fixer' : q ? 'relance prévue le ' + fr(q).slice(0, 5) : 'en attente', r.periode ? 'souhaité en ' + moisLib(r.periode) : ''].filter(Boolean).join(' · ')) + '</div></div><b class="num small">' + (+r.montant ? eur0(+r.montant) : '—') + '</b>' + (ok ? '<span class="chip ok">Accepté</span>' : late ? '<span class="chip dec">Relancer</span>' : '') + '</li>'; }).join('') +
+    (dl.length > 4 ? '<li class="go" data-href="#clients"><div class="muted small">Et ' + (dl.length - 4) + ' autre' + (dl.length > 5 ? 's' : '') + '</div><b class="num small">' + eur0(dl.slice(4).reduce((s, r) => s + (+r.montant || 0), 0)) + '</b></li>' : '') || '<li class="muted">Aucun devis en cours.</li>';
+  return true;
+}
+document.addEventListener('click', e => { if (!e.target.closest) return; const y = e.target.closest('[data-yv]'); if (y) { ls.yv = +y.dataset.yv; save(); moisOpen = ''; mjAnnee(); return; } const m = e.target.closest('[data-ym]'); if (m) { moisOpen = moisOpen === m.dataset.ym ? '' : m.dataset.ym; mjAnnee(); } });
 function renderMonJour() {
   { const dj = TODAY.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); $('mjDate').textContent = dj.charAt(0).toUpperCase() + dj.slice(1); }
   $('mjHello').textContent = 'Bonjour' + (me.prenom ? ' ' + me.prenom : '');
@@ -1365,6 +1414,7 @@ function renderMonJour() {
   $('mjNotif').hidden = !(pushState === 'off' || pushState === 'ios');
   $('mjFormP').hidden = !TRAVAIL_OK; $('mjForm').innerHTML = TRAVAIL_OK ? mjFormations() : '';
   $('mjTeam').innerHTML = mjEquipe(lu);
+  $('mjYearP').hidden = !mjAnnee();
   const fu = mjFunnel(); $('mjFunP').hidden = !fu; $('mjFun').innerHTML = fu;
   $('mjFeed').innerHTML = mjFeed();
 }
