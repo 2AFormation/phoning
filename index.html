@@ -290,6 +290,65 @@ dialog.fnew::backdrop{background:rgba(0,0,0,.45)}
 @keyframes pPop{from{transform:scale(.7);opacity:0}}
 @keyframes pFade{0%,75%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* ---------- accueil v24 : bandeau vert, chiffres, équipe, fil */
+:root{--band:#0f6b5c}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--band:#123b34}}
+:root[data-theme="dark"]{--band:#123b34}
+html{overflow-x:clip}
+#v-accueil{display:flex;flex-direction:column}
+#v-accueil[hidden]{display:none!important}
+.hero{background:var(--band);color:#fff;margin:-18px calc(50% - 50vw) 0;padding:26px max(16px,calc(50vw - 534px)) 72px}
+.hero-in{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px}
+.hero h1{color:#fff;margin:2px 0 6px}
+.hero-d{font-size:14px;font-weight:700;color:#bfe3da}
+.hero-b .hs{display:none}
+.hero-s{margin:0;font-size:17px;color:#e6f4f0;max-width:640px}.hero-s b{color:#fff}
+.hero .streak{background:rgba(255,255,255,.16);color:#fff}
+.hero-b{display:flex;gap:10px;flex-wrap:wrap}
+.hero-b a{font-weight:700;padding:12px 18px;border-radius:var(--r-m);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.hb-call{background:var(--signal);color:var(--signal-ink)}
+.hb-req{border:1.5px solid #bfe3da;color:#fff}.hb-req:hover{background:rgba(255,255,255,.12)}
+.acc{display:flex;flex-direction:column;gap:16px;margin-top:-50px;position:relative}
+.acc .panel{box-shadow:0 6px 18px rgba(15,60,50,.08)}
+.acc2{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi{background:var(--panel);border-radius:var(--r-l);padding:16px 18px;text-decoration:none;color:var(--ink);box-shadow:0 6px 18px rgba(15,60,50,.10);display:flex;flex-direction:column;gap:4px;min-width:0}
+.kpi:hover{outline:2px solid var(--accent)}
+.kpi .k-t{font-size:14px;font-weight:700;color:var(--muted)}
+.kpi .k-n{font-family:var(--f-data);font-size:26px;line-height:1.2}
+.kpi .k-s{font-size:14px}
+.kpi .bc-g,.callg .bc-g,.nf .bc-g{background:var(--soft);margin-top:4px}
+.kpi .bc-g i,.nf .bc-g i{background:var(--accent)}
+.callg{display:flex;align-items:center;gap:12px;margin-top:12px}.callg .bc-g{flex:1;margin:0;max-width:240px}.callg .bc-g i{background:var(--signal)}
+.nfl{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.nf{display:flex;gap:14px;align-items:flex-start;padding:12px;border-radius:var(--r-m);border:1px solid var(--line);cursor:pointer}
+.nf:first-child{background:var(--soft);border-color:transparent}
+.nf:hover{border-color:var(--accent)}
+.nf .dt{width:56px;flex:none;text-align:center;border:2px solid var(--accent);color:var(--accent);border-radius:10px;padding:4px 0;line-height:1.1}
+.nf:first-child .dt{background:var(--accent);color:var(--accent-ink)}
+.nf .dt b{display:block;font-family:var(--f-data);font-size:21px;font-weight:500}.nf .dt span{font-size:12px;font-weight:700;text-transform:uppercase}
+.nf .pg{display:flex;align-items:center;gap:8px;margin-top:6px}.nf .pg .bc-g{flex:1;margin:0}
+.team{display:grid;gap:12px;margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.tm{border:1px solid var(--line);border-radius:var(--r-m);padding:14px;display:flex;flex-direction:column;gap:10px}
+.tm-h{display:flex;align-items:center;gap:10px}
+.tm-a{width:38px;height:38px;border-radius:99px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;flex:none}
+.tm-n{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center}
+.tm-n div{background:var(--bg);border-radius:10px;padding:8px 4px}.tm-n b{display:block;font-family:var(--f-data);font-size:20px;font-weight:500}.tm-n span{font-size:12.5px;color:var(--muted)}
+.fun2{display:flex;flex-direction:column;gap:9px;margin-top:12px}
+.fun2 .fr{display:grid;grid-template-columns:minmax(120px,170px) 1fr 52px;align-items:center;gap:10px}
+.fun2 .bc-g{height:14px;margin:0;background:var(--soft)}.fun2 .bc-g i{background:var(--accent)}.fun2 .fr:last-child .bc-g i{background:var(--signal)}
+.fun2 b{text-align:right;font-family:var(--f-data);font-weight:500}
+#mjFeed li{flex-wrap:nowrap}#mjFeed .chip{flex:none}#mjFeed .when{flex:none;color:var(--muted);font-size:13.5px}
+.chip.dec{background:#fde9cc;color:#6b3d00}.chip.sig{background:var(--accent);color:var(--accent-ink)}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){
+  .hero{padding:16px 16px 60px}
+  .hero-s{font-size:15.5px}
+  .hero-b{width:100%}.hero-b a{flex:1;justify-content:center}.hero-b .hl{display:none}.hero-b .hs{display:inline}
+  .acc{margin-top:-44px}
+  .kpi{padding:14px}.kpi .k-n{font-size:21px}
+  .fun2 .fr{grid-template-columns:110px 1fr 44px}
+}
 </style>
 </head>
 <body>
@@ -333,16 +392,25 @@ dialog.fnew::backdrop{background:rgba(0,0,0,.45)}
   <div id="status" class="note" hidden></div>
 
   <section id="v-accueil" data-view="accueil">
-    <div class="eyebrow" id="mjDate"></div><div class="row" style="align-items:center;gap:12px"><h1 id="mjHello">Bonjour</h1><span class="streak" id="mjStreak" hidden></span></div>
-    <div class="big3" id="mjCards" style="margin-top:16px">
-      <a class="bigcard call-c" href="#seance"><span class="bc-t">Appeler</span><span class="bc-n num" id="mjCallN"></span><span class="bc-s" id="mjCallS"></span><span class="bc-g"><i id="mjGauge"></i></span><span class="bc-s" id="mjGoal"></span></a>
-      <a class="bigcard" href="#taches" id="mjTaskCard"><span class="bc-t">Mes tâches</span><span class="bc-n num" id="mjTaskN"></span><span class="bc-s" id="mjTaskS"></span></a>
-      <a class="bigcard" href="#clients"><span class="bc-t">Mes clients</span><span class="bc-n num" id="mjCliN"></span><span class="bc-s" id="mjCliS"></span></a>
+    <div class="hero">
+      <div class="hero-in">
+        <div><div class="hero-d" id="mjDate"></div><div class="row" style="align-items:center;gap:12px"><h1 id="mjHello">Bonjour</h1><span class="streak" id="mjStreak" hidden></span></div><p class="hero-s" id="mjWeek"></p></div>
+        <div class="hero-b"><a class="hb-call" href="#seance"><span class="hl">Lancer une séance d’appels</span><span class="hs">Appeler</span></a><a class="hb-req" href="#taches"><span class="hl">+ Demande à l’équipe</span><span class="hs">+ Demande</span></a></div>
+      </div>
     </div>
-    <a class="note" id="mjNotif" href="#taches" hidden style="display:block;margin-top:16px;text-decoration:none"><b>Activez les notifications</b> pour être prévenu des demandes d’Antoine ou d’Alexandre, même appli fermée →</a>
-    <div class="panel" style="margin-top:16px"><h2>À faire aujourd’hui</h2><ul class="list" id="mjList"></ul></div>
-    <div class="panel" style="margin-top:16px" id="mjFormP"><h2>Prochaine formation</h2><div id="mjForm" style="margin-top:10px"></div></div>
-    <div class="panel" style="margin-top:16px" id="mjNotesP"><div class="row" style="justify-content:space-between"><h2>Derniers messages</h2><a href="#notes" class="small">Tout voir</a></div><ul class="list" id="mjNotes"></ul></div>
+    <div class="acc">
+      <div class="kpis" id="mjKpis" hidden></div>
+      <a class="note" id="mjNotif" href="#taches" hidden style="display:block;text-decoration:none"><b>Activez les notifications</b> pour être prévenu des demandes d’Antoine ou d’Alexandre, même appli fermée →</a>
+      <div class="acc2">
+        <div class="panel"><div class="row" style="justify-content:space-between;align-items:center"><h2>À faire aujourd’hui</h2><span class="chip" id="mjListN"></span></div><ul class="list" id="mjList"></ul><div class="callg"><span class="small"><b id="mjCallT"></b></span><span class="bc-g"><i id="mjGauge"></i></span></div></div>
+        <div class="panel" id="mjFormP"><div class="row" style="justify-content:space-between;align-items:center"><h2>Prochaines formations</h2><a href="#formations" class="small">Toutes</a></div><div id="mjForm" class="nfl"></div></div>
+      </div>
+      <div class="panel" id="mjTeamP"><h2>L’équipe cette semaine</h2><div class="team" id="mjTeam"></div></div>
+      <div class="acc2">
+        <div class="panel" id="mjFunP" hidden><h2>Du premier appel à la formation signée</h2><div class="small muted" id="mjFunS"></div><div id="mjFun" class="fun2"></div></div>
+        <div class="panel" id="mjFeedP"><div class="row" style="justify-content:space-between;align-items:center"><h2>Ce qui s’est passé</h2><a href="#notes" class="small">Notes</a></div><ul class="list" id="mjFeed"></ul></div>
+      </div>
+    </div>
   </section>
 
   <section id="v-bilan" data-view="bilan" hidden>
@@ -534,7 +602,7 @@ dialog.fnew::backdrop{background:rgba(0,0,0,.45)}
 <div class="toast" id="toast" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=2"></script>
-<script src="app.js?v=23"></script>
+<script src="app.js?v=24"></script>
 <script src="emargement.js?v=18"></script>
 <script src="questionnaire.js?v=19"></script>
 <script src="bilans.js?v=22"></script>
