@@ -1,4 +1,4 @@
-// 2A Phoning : application d'appels partagée (Antoine, Alexandre, Sybille).
+// 2A Travail : application de travail partagée (Antoine, Alexandre, Sybille).
 // Données : Supabase (connexion obligatoire, règles d'accès côté base). Aucune donnée dans ce dépôt.
 (function () {
 'use strict';
@@ -242,7 +242,7 @@ function exportCsv() {
   const head = ['Source', 'Identifiant', 'Structure', 'Région', 'Département', 'Date', 'Appelé par', 'Résultat', 'Personne jointe', 'Note', 'À rappeler le', 'Adresse mail obtenue', 'Numéro trouvé'];
   const line = x => [x.src === 'K' ? 'Campagne 2Avenir' : x.c.k === 'R' ? 'Relance après mail' : 'Sans adresse mail', x.id, x.nom, x.c.reg, x.dep, x.a.date, nom(x.a.par), x.a.res, x.a.pers, x.a.note, x.a.rappel, x.a.mail, x.src === 'K' ? x.a.tel : (NUM[x.id] && NUM[x.id].tel) || ''].map(csvCell).join(';');
   const blob = new Blob(['﻿' + [head.join(';')].concat(rows.map(line)).join('\r\n')], { type: 'text/csv;charset=utf-8' });
-  const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = 'appels_2A_Phoning_' + today + '.csv'; document.body.appendChild(l); l.click(); l.remove();
+  const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = 'appels_2A_Travail_' + today + '.csv'; document.body.appendChild(l); l.click(); l.remove();
   setTimeout(() => URL.revokeObjectURL(l.href), 4000); toast(rows.length + ' appel' + (rows.length > 1 ? 's' : '') + ' exporté' + (rows.length > 1 ? 's' : ''));
 }
 
