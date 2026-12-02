@@ -1280,34 +1280,92 @@ function renderNotes() {
   $('nList').innerHTML = l.map(n => '<li><div><div class="small"><b>' + esc(n.auteur) + '</b> · ' + esc(fdt(n.cree_le)) + (n.decision ? ' <span class="chip ok">Décision</span>' : '') + '</div><div style="white-space:pre-wrap">' + esc(n.texte) + '</div></div>' + (n.auteur === me.prenom ? '<button data-ndel="' + esc(n.id) + '">' + (nArm === n.id ? 'Confirmer' : 'Supprimer') + '</button>' : '') + '</li>').join('') || '<li class="muted">Rien pour l’instant.</li>';
 }
 
-// ----- accueil « Mon jour »
+// ----- accueil (v24) : bandeau vert, chiffres de l'année, à faire, formations, équipe, fil d'activité
+const lundi = () => { const d = new Date(today + 'T12:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(d); };
+const deP = p => (/^[aeiouyéèêh]/i.test(p || '') ? 'd’' : 'de ') + p;
+const pl = (n, s, p) => n + ' ' + (n > 1 ? (p || s + 's') : s);
+const quand = d => { const s = String(d || ''), j = s.slice(0, 10); if (!j) return ''; const n = -daysTo(j);
+  if (n <= 0) return s.length > 10 ? new Date(s).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'aujourd’hui';
+  if (n === 1) return 'hier'; if (n < 7) return new Date(j + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long' }); return fr(j).slice(0, 5); };
+const equipe = () => [...new Set(Object.values(MEMBRES))].filter(Boolean).sort((x, y) => x === me.prenom ? -1 : y === me.prenom ? 1 : x.localeCompare(y));
+const fAVenir = () => FO.filter(f => fActive(f) && (!f.date_fin || f.date_fin >= today) && !(f.date_debut && f.date_debut < today && !f.date_fin)).sort(fSort);
+function mjKpis() {
+  if (!TRAVAIL_OK || !DEP_OK) return '';
+  const an = +today.slice(0, 4), T = bilanSum(bilanRows(an)), obj = objectif(), part = me.prenom === 'Antoine' ? T.An : T.A, pc = Math.max(0, Math.min(100, Math.round(part / obj * 100)));
+  const dev = CLI.filter(r => /^Devis (envoyés|acceptés)/i.test(r.rubrique || '')), rel2 = dev.filter(r => /^Devis envoyés/i.test(r.rubrique || '') && dateOnly(r.quand) && dateOnly(r.quand) <= today).length;
+  const att = FO.filter(f => f.statut !== 'Annulée' && +f.prix && payState(f) === 'attente'), attS = att.reduce((s, f) => s + (+f.prix || 0), 0), vieux = att.filter(f => joursDepuis(dateOnly(f.facture_le)) >= 30).length;
+  const av = FO.filter(f => fActive(f) && dateOnly(f.date_debut) >= today).length;
+  return '<a class="kpi" href="#formations"><span class="k-t">Chiffre d’affaires ' + an + '</span><span class="k-n">' + eur0(T.ca) + '</span><span class="bc-g"><i style="width:' + pc + '%"></i></span><span class="k-s muted">Votre part : ' + eur0(part) + ' · ' + pc + ' % de l’objectif</span></a>' +
+    '<a class="kpi" href="#formations"><span class="k-t">Formations</span><span class="k-n">' + T.n + '</span><span class="k-s">' + (T.n > 1 ? 'signées' : 'signée') + ' en ' + an + ' · <b>' + av + ' à venir</b></span></a>' +
+    '<a class="kpi" href="#clients"><span class="k-t">Devis en cours</span><span class="k-n">' + dev.length + '</span><span class="k-s">' + (rel2 ? '<span class="chip dec">' + rel2 + ' à relancer</span>' : 'rien à relancer') + '</span></a>' +
+    '<a class="kpi" href="#formations"><span class="k-t">Factures en attente</span><span class="k-n">' + eur0(attS) + '</span><span class="k-s">' + (vieux ? '<span class="chip late">' + vieux + ' depuis plus de 30 j</span>' : att.length ? pl(att.length, 'facture') : 'aucune') + '</span></a>';
+}
+function mjFormations() {
+  const l = fAVenir().slice(0, 3); if (!l.length) return '<span class="muted">Aucune formation à venir enregistrée.</span>';
+  return l.map(f => { const it = fItems(f.id), d = it.filter(fOk).length, nx = fNext(f), d1 = dateOnly(f.date_debut), em = typeof EMG !== 'undefined' && EMG.aujourdhui(f.code_session);
+    const dt = d1 ? '<b>' + +d1.slice(8, 10) + '</b><span>' + new Date(d1 + 'T12:00').toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '') + '</span>' : '<b>?</b><span>date</span>';
+    return '<div class="nf" data-fopen="' + esc(f.id) + '"><div class="dt">' + dt + '</div><div style="flex:1;min-width:0"><b>' + esc(f.intitule) + '</b><div class="muted small">' + esc([f.client, fDates(f), f.responsable].filter(Boolean).join(' · ')) + '</div>' +
+      (it.length ? '<div class="pg"><span class="bc-g"><i style="width:' + Math.round(d / it.length * 100) + '%"></i></span><span class="small num">' + d + '/' + it.length + '</span></div>' : '') +
+      ((em || lgChip(f)) ? '<div class="row" style="gap:6px;margin-top:6px">' + (em ? '<span class="chip soon">Émargement aujourd’hui</span>' : '') + lgChip(f) + '</div>' : '') +
+      (nx ? '<div class="small" style="margin-top:6px"><b>Prochaine étape :</b> ' + esc(nx.libelle) + '</div>' : '') + '</div></div>'; }).join('');
+}
+function mjEquipe(lu) {
+  const calls = allCalls().filter(x => x.a.date >= lu);
+  return equipe().map(p => { const ap = calls.filter(x => nom(x.a.par) === p).length, fa = TRAVAIL_OK ? TA.filter(t => t.fait && t.fait_par === p && dateOnly(t.fait_le) >= lu).length : 0, ec = TRAVAIL_OK ? TA.filter(t => !t.fait && t.pour === p) : [];
+    const f = TRAVAIL_OK ? fAVenir().find(x => isMeOf(x.responsable, p)) : null, t = ec.slice().sort((a, b) => (dateOnly(a.echeance) || '9999').localeCompare(dateOnly(b.echeance) || '9999'))[0];
+    const feu = f ? 'formation ' + (f.date_debut ? 'du ' + fr(f.date_debut).slice(0, 5) : '') + (f.client ? ' (' + f.client + ')' : '') : t ? t.titre : '';
+    return '<div class="tm"><div class="tm-h"><span class="tm-a" aria-hidden="true">' + esc(p.slice(0, 1)) + '</span><b>' + esc(p) + (p === me.prenom ? ' <span class="muted small">(moi)</span>' : '') + '</b></div>' +
+      '<div class="tm-n"><div><b>' + ap + '</b><span>' + (ap > 1 ? 'appels' : 'appel') + '</span></div><div><b>' + (TRAVAIL_OK ? fa : '–') + '</b><span>' + (fa > 1 ? 'tâches faites' : 'tâche faite') + '</span></div><div><b>' + (TRAVAIL_OK ? ec.length : '–') + '</b><span>en cours</span></div></div>' +
+      (feu ? '<div class="small"><b>Sur le feu :</b> ' + esc(feu) + '</div>' : '') + '</div>'; }).join('');
+}
+const isMeOf = (v, p) => !!p && norm(v).includes(norm(p));
+function mjFeed() {
+  const ev = [], lim = addDays(-14);
+  if (TRAVAIL_OK) {
+    TA.forEach(t => { if (t.fait && t.fait_le && dateOnly(t.fait_le) >= lim) ev.push({ d: t.fait_le, c: '<span class="chip ok">Fait</span>', t: '<b>' + esc(t.fait_par || '') + '</b> a terminé « ' + esc(t.titre) + ' »' });
+      if (t.cree_le && dateOnly(t.cree_le) >= lim && t.de && t.pour && t.de !== t.pour) ev.push({ d: t.cree_le, c: '<span class="chip">Demande</span>', t: '<b>' + esc(t.de) + '</b> → ' + esc(t.pour) + ' : ' + esc(t.titre) }); });
+    NO.forEach(n => { if (n.cree_le && dateOnly(n.cree_le) >= lim) ev.push({ d: n.cree_le, c: n.decision ? '<span class="chip dec">Décision</span>' : '<span class="chip">Note</span>', t: '<b>' + esc(n.auteur) + '</b> : ' + esc(n.texte.slice(0, 110)) + (n.texte.length > 110 ? '…' : '') }); });
+    FO.forEach(f => { if (f.cree_le && dateOnly(f.cree_le) >= lim && f.statut !== 'Annulée') ev.push({ d: f.cree_le, c: '<span class="chip sig">Formation</span>', t: 'Nouvelle formation : <b>' + esc(f.intitule) + '</b>' + (f.client ? ' · ' + esc(f.client) : '') }); });
+  }
+  const by = {}; allCalls().forEach(x => { if (!x.a.date || x.a.date < lim) return; const k = x.a.date + '|' + nom(x.a.par); (by[k] = by[k] || { n: 0, i: 0 }).n++; if (x.a.res === 'Joint – intéressé (RDV)') by[k].i++; });
+  Object.entries(by).forEach(([k, v]) => { const [d, p] = k.split('|'); ev.push({ d: d + 'T23:59:59', jour: d, c: '<span class="chip">Appels</span>', t: '<b>' + esc(p) + '</b> a passé ' + pl(v.n, 'appel') + (v.i ? ', ' + pl(v.i, 'établissement intéressé', 'établissements intéressés') : '') }); });
+  ev.sort((a, b) => String(b.d).localeCompare(String(a.d)));
+  return ev.slice(0, 6).map(e => '<li>' + e.c + '<div class="small" style="flex:1;min-width:0">' + e.t + '</div><span class="when">' + esc(quand(e.jour || e.d)) + '</span></li>').join('') || '<li class="muted">Rien ces deux dernières semaines.</li>';
+}
+function mjFunnel() {
+  if (!TRAVAIL_OK) return '';
+  const an = +today.slice(0, 4), calls = allCalls().filter(x => x.a && String(x.a.date || '').slice(0, 4) === String(an)), joints = calls.filter(x => /^Joint/.test(x.a.res || '')).length, rdv = calls.filter(x => x.a.res === 'Joint – intéressé (RDV)').length;
+  const dev = CLI.filter(r => /^Devis (envoyés|acceptés)/i.test(r.rubrique || '')).length, sig = FO.filter(f => f.statut !== 'Annulée' && fAn(f) === an).length;
+  const S = [['Appels passés', calls.length], ['Établissements joints', joints], ['Intéressés (rendez-vous)', rdv], ['Devis en cours', dev], ['Formations signées', sig]], mx = Math.max(1, ...S.map(x => x[1]));
+  $('mjFunS').textContent = 'Depuis le 1er janvier ' + an;
+  return S.map(([l, v]) => '<div class="fr"><span class="small">' + l + '</span><span class="bc-g"><i style="width:' + Math.max(v ? 1.5 : 0, Math.round(v / mx * 1000) / 10) + '%"></i></span><b>' + v + '</b></div>').join('');
+}
 function renderMonJour() {
-  $('mjDate').textContent = TODAY.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  { const dj = TODAY.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); $('mjDate').textContent = dj.charAt(0).toUpperCase() + dj.slice(1); }
   $('mjHello').textContent = 'Bonjour' + (me.prenom ? ' ' + me.prenom : '');
   updateBadge();
-  const calls = allCalls(), goal = +(ls.goal || 150), mine = calls.filter(x => x.a.date === today && isMine(x.a)).length;
+  const lu = lundi(), calls = allCalls(), goal = +(ls.goal || 150), mine = calls.filter(x => x.a.date === today && isMine(x.a)).length;
   const reste = ALL.filter(toCall).length + (CAMP_OK ? KL.filter(c => kCible(c) && !kDone(c) && kTel(c)).length : 0);
-  $('mjCallN').textContent = reste; $('mjCallS').textContent = 'à appeler';
-  $('mjGauge').style.width = Math.min(100, mine / goal * 100) + '%';
-  $('mjGoal').textContent = mine >= goal ? 'Objectif du jour atteint, bravo !' : mine ? mine + ' sur ' + goal + ' aujourd’hui · encore ' + (goal - mine) : 'Objectif du jour : ' + goal + ' appels';
+  const semA = calls.filter(x => x.a.date >= lu).length, semT = TRAVAIL_OK ? TA.filter(t => t.fait && dateOnly(t.fait_le) >= lu).length : 0, nbF = TRAVAIL_OK ? FO.filter(f => fActive(f) && dateOnly(f.date_debut) >= today).length : 0;
+  $('mjWeek').innerHTML = 'Cette semaine, vous avez passé <b>' + pl(semA, 'appel') + '</b>' + (TRAVAIL_OK ? (nbF ? ', ' : ' et ') + 'terminé <b>' + pl(semT, 'tâche') + '</b>' + (nbF ? ' et <b>' + pl(nbF, 'formation') + '</b> ' + (nbF > 1 ? 'sont' : 'est') + ' à venir' : '') : '') + '.';
   const sk = streak(); $('mjStreak').hidden = sk < 2; $('mjStreak').textContent = sk + ' jours d’appels d’affilée';
-  const mt = TRAVAIL_OK ? incoming() : [], late = mt.filter(t => dateOnly(t.echeance) && dateOnly(t.echeance) < today).length, nw = TRAVAIL_OK ? unseen().length : 0;
-  $('mjTaskN').textContent = TRAVAIL_OK ? mt.length : '–'; $('mjTaskS').textContent = !TRAVAIL_OK ? 'bientôt disponible' : nw ? nw + ' nouvelle' + (nw > 1 ? 's' : '') + ' demande' + (nw > 1 ? 's' : '') : late ? 'à faire · ' + late + ' en retard' : mt.length ? 'à faire' : 'Rien à faire, bravo';
-  $('mjTaskCard').classList.toggle('hot', nw > 0);
-  const ca = CLI.filter(r => r.rubrique !== ARCH && isMe(r.qui)), cl = ca.filter(r => dateOnly(r.quand) && dateOnly(r.quand) <= today).length;
-  $('mjCliN').textContent = ca.length; $('mjCliS').textContent = !ca.length ? 'Aucune action pour moi' : cl ? 'actions pour moi · ' + cl + ' à faire maintenant' : 'actions pour moi';
+  $('mjCallT').textContent = 'Mes appels aujourd’hui : ' + mine + ' / ' + goal + ' · ' + reste + ' à appeler';
+  $('mjGauge').style.width = Math.min(100, mine / goal * 100) + '%';
+  const k = mjKpis(); $('mjKpis').hidden = !k; $('mjKpis').innerHTML = k;
+  const mt = TRAVAIL_OK ? incoming() : [], ca = CLI.filter(r => r.rubrique !== ARCH && isMe(r.qui));
   const items = [];
-  if (TRAVAIL_OK) unseen().filter(t => t.pour === me.prenom).forEach(t => items.push('<li class="go new" data-href="#taches"><div><b>Nouvelle demande de ' + esc(t.de) + '</b><div class="small">' + esc(t.titre) + (t.detail ? ' · ' + esc(t.detail.slice(0, 80)) : '') + '</div></div>' + dueChip(dateOnly(t.echeance)) + '<span class="chev" aria-hidden="true">›</span></li>'));
+  if (TRAVAIL_OK) unseen().filter(t => t.pour === me.prenom).forEach(t => items.push('<li class="go new" data-href="#taches"><span class="chip ok">Nouveau</span><div><b>Demande ' + esc(deP(t.de)) + '</b><div class="small">' + esc(t.titre) + (t.detail ? ' · ' + esc(t.detail.slice(0, 80)) : '') + '</div></div>' + dueChip(dateOnly(t.echeance)) + '<span class="chev" aria-hidden="true">›</span></li>'));
   if (TRAVAIL_OK) mt.filter(t => !unseen().includes(t) && dateOnly(t.echeance) && dateOnly(t.echeance) <= today).forEach(t => items.push('<li><button class="chk" data-tdone="' + esc(t.id) + '" aria-label="Marquer comme fait"></button><div><b>' + esc(t.titre) + '</b><div class="muted small">De ' + esc(t.de || '') + '</div></div>' + dueChip(dateOnly(t.echeance)) + '</li>'));
   if (TRAVAIL_OK) remItems().forEach(h => items.push(h));
   calls.filter(x => x.a.rappel && x.a.rappel <= today).forEach(x => items.push('<li class="go" ' + (x.src === 'K' ? 'data-kopen' : 'data-open') + '="' + esc(x.id) + '"><div><b>Rappeler ' + esc(x.nom) + '</b><div class="muted small">' + esc(depLabel(x.c)) + (x.a.pers ? ' · ' + esc(x.a.pers) : '') + '</div></div>' + dueChip(x.a.rappel) + '<span class="chev" aria-hidden="true">›</span></li>'));
   ca.filter(r => dateOnly(r.quand) && dateOnly(r.quand) <= today).forEach(r => items.push('<li class="go" data-href="#clients"><div><b>' + esc(r.structure) + '</b><div class="small">' + esc(r.prochaine_action || r.ou_on_en_est) + '</div></div>' + dueChip(dateOnly(r.quand)) + '<span class="chev" aria-hidden="true">›</span></li>'));
+  $('mjListN').textContent = items.length; $('mjListN').hidden = !items.length;
   $('mjList').innerHTML = items.slice(0, 8).join('') + (items.length > 8 ? '<li class="muted small">Et ' + (items.length - 8) + ' autres.</li>' : '') || '<li class="muted">Rien d’urgent aujourd’hui : c’est le bon moment pour appeler.</li>';
-  const nf = TRAVAIL_OK ? FO.filter(f => fActive(f) && (!f.date_fin || f.date_fin >= today) && !(f.date_debut && f.date_debut < today && !f.date_fin)).sort(fSort)[0] : null;
-  $('mjNotif').hidden = !(pushState === 'off' || pushState === 'ios'); $('mjFormP').hidden = !TRAVAIL_OK;
-  $('mjForm').innerHTML = nf ? '<div class="row" style="justify-content:space-between"><div><b>' + esc(nf.intitule) + '</b><div class="muted small">' + esc([nf.client, fDates(nf)].filter(Boolean).join(' · ')) + '</div>' + (lgChip(nf) ? '<div style="margin-top:6px">' + lgChip(nf) + '</div>' : '') + (fNext(nf) ? '<div class="small" style="margin-top:6px"><b>Prochaine étape :</b> ' + esc(fNext(nf).libelle) + '</div>' : '') + '</div>' + (typeof EMG !== 'undefined' && EMG.aujourdhui(nf.code_session) ? '<button class="primary" data-fopen="' + esc(nf.id) + '">Émargement</button>' : '<button data-fopen="' + esc(nf.id) + '">Ouvrir</button>') + '</div>' : '<span class="muted">Aucune formation à venir enregistrée.</span>';
-  $('mjNotesP').hidden = !TRAVAIL_OK;
-  $('mjNotes').innerHTML = TRAVAIL_OK ? NO.slice().sort((a, b) => (b.cree_le || '').localeCompare(a.cree_le || '')).slice(0, 3).map(n => '<li><div><div class="small"><b>' + esc(n.auteur) + '</b> · ' + esc(fdt(n.cree_le)) + (n.decision ? ' <span class="chip ok">Décision</span>' : '') + '</div><div style="white-space:pre-wrap">' + esc(n.texte.slice(0, 160)) + '</div></div></li>').join('') || '<li class="muted">Aucun message.</li>' : '';
+  $('mjNotif').hidden = !(pushState === 'off' || pushState === 'ios');
+  $('mjFormP').hidden = !TRAVAIL_OK; $('mjForm').innerHTML = TRAVAIL_OK ? mjFormations() : '';
+  $('mjTeam').innerHTML = mjEquipe(lu);
+  const fu = mjFunnel(); $('mjFunP').hidden = !fu; $('mjFun').innerHTML = fu;
+  $('mjFeed').innerHTML = mjFeed();
 }
 
 
