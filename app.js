@@ -1287,7 +1287,8 @@ const pl = (n, s, p) => n + ' ' + (n > 1 ? (p || s + 's') : s);
 const quand = d => { const s = String(d || ''), j = s.slice(0, 10); if (!j) return ''; const n = -daysTo(j);
   if (n <= 0) return s.length > 10 ? new Date(s).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'aujourd’hui';
   if (n === 1) return 'hier'; if (n < 7) return new Date(j + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long' }); return fr(j).slice(0, 5); };
-const equipe = () => [...new Set(Object.values(MEMBRES))].filter(Boolean).sort((x, y) => x === me.prenom ? -1 : y === me.prenom ? 1 : x.localeCompare(y));
+const ACC_MASQUES = ['Sybille']; // cachées sur l'accueil pour le moment (Sybille utilisera l'appli plus tard)
+const equipe = () => [...new Set(Object.values(MEMBRES))].filter(p => p && !ACC_MASQUES.includes(p)).sort((x, y) => x === me.prenom ? -1 : y === me.prenom ? 1 : x.localeCompare(y));
 const fAVenir = () => FO.filter(f => fActive(f) && (!f.date_fin || f.date_fin >= today) && !(f.date_debut && f.date_debut < today && !f.date_fin)).sort(fSort);
 function mjKpis() {
   if (!TRAVAIL_OK || !DEP_OK) return '';
