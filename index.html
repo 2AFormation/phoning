@@ -349,6 +349,28 @@ html{overflow-x:clip}
   .kpi{padding:14px}.kpi .k-n{font-size:21px}
   .fun2 .fr{grid-template-columns:110px 1fr 44px}
 }
+/* ---------- accueil v27 : bloc « Cap sur l'année » */
+.y27 h3{margin:18px 0 8px;font-size:17px}
+.yseg{display:flex;background:var(--soft);border-radius:var(--r-m);padding:3px}
+.yseg button{border:0;background:transparent;color:var(--muted);font-weight:700;padding:8px 14px;border-radius:9px;min-height:40px}
+.yseg button[aria-pressed="true"]{background:var(--panel);color:var(--accent);box-shadow:0 1px 3px rgba(15,60,50,.15)}
+.y3{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px}
+.y3>div{border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.y3 .k-t{font-size:14px;font-weight:700}.y3 .k-n{font-family:var(--f-data);font-size:26px;line-height:1.2}
+.y-s{background:var(--soft)}.y-s .k-t{color:var(--accent)}
+.y-d{background:color-mix(in srgb,var(--signal) 14%,var(--panel))}.y-d .k-t{color:color-mix(in srgb,var(--signal) 55%,var(--ink))}
+.y-r{border:2px dashed var(--line)}.y-r .k-t{color:var(--muted)}
+.ybar{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--soft);margin-top:14px}.ybar i.s{background:var(--accent)}.ybar i.d{background:var(--signal)}
+.ylg{display:flex;gap:16px;flex-wrap:wrap;margin-top:6px;color:var(--muted)}.ylg i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--soft);margin-right:5px}.ylg i.s{background:var(--accent)}.ylg i.d{background:var(--signal)}
+.ymo{display:grid;gap:6px;grid-template-columns:repeat(12,minmax(0,1fr))}
+.ym{display:flex;flex-direction:column;align-items:center;gap:3px;border:0;border-radius:12px;padding:10px 4px;min-height:96px;cursor:pointer;font:inherit;background:var(--bg);color:var(--muted)}
+.ym b{font-size:14px}.ym .num{font-size:13.5px}.ym .yd{font-size:12px;line-height:1.2}
+.ym.s{background:var(--accent);color:var(--accent-ink)}.ym.d{background:color-mix(in srgb,var(--signal) 18%,var(--panel));color:var(--ink)}
+.ym.past{opacity:.5}.ym[aria-pressed="true"]{outline:3px solid var(--signal);outline-offset:1px}
+#mjMoisD .list{margin-top:8px}
+#mjWatch li{flex-wrap:nowrap}#mjWatch .chip{flex:none}#mjWatch li>div{flex:1 1 auto}
+@media (max-width:900px){.ymo{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media (max-width:760px){.y3{grid-template-columns:1fr}.y3>div{flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:space-between}.y3 .k-n{font-size:21px}.y3 .small{flex-basis:100%}.ymo{grid-template-columns:repeat(4,minmax(0,1fr))}.ym{min-height:72px}.ym .yd{display:none}}
 </style>
 </head>
 <body>
@@ -406,6 +428,19 @@ html{overflow-x:clip}
         <div class="panel" id="mjFormP"><div class="row" style="justify-content:space-between;align-items:center"><h2>Prochaines formations</h2><a href="#formations" class="small">Toutes</a></div><div id="mjForm" class="nfl"></div></div>
       </div>
       <div class="panel" id="mjTeamP"><h2>L’équipe cette semaine</h2><div class="team" id="mjTeam"></div></div>
+      <div class="panel y27" id="mjYearP" hidden>
+        <div class="row" style="justify-content:space-between;align-items:center"><h2 id="mjYearT">Cap sur l’année</h2><div class="yseg" role="group" aria-label="Année affichée" id="mjYearSeg"></div></div>
+        <div class="small muted" id="mjYearObj"></div>
+        <div class="y3" id="mjYear3"></div>
+        <div class="ybar" id="mjYearBar" aria-hidden="true"></div>
+        <div class="small ylg"><span><i class="s"></i>signé</span><span><i class="d"></i>en devis</span><span><i></i>reste à trouver</span></div>
+        <h3>L’année mois par mois</h3>
+        <div class="ymo" id="mjMois"></div><div id="mjMoisD"></div>
+        <div class="acc2" style="margin-top:6px">
+          <div><div class="row" style="justify-content:space-between;align-items:center"><h3>À surveiller</h3><span class="chip" id="mjWatchN"></span></div><ul class="list" id="mjWatch"></ul></div>
+          <div><div class="row" style="justify-content:space-between;align-items:center"><h3>Devis en cours</h3><a href="#clients" class="small">Clients</a></div><ul class="list" id="mjDevis"></ul></div>
+        </div>
+      </div>
       <div class="acc2">
         <div class="panel" id="mjFunP" hidden><h2>Du premier appel à la formation signée</h2><div class="small muted" id="mjFunS"></div><div id="mjFun" class="fun2"></div></div>
         <div class="panel" id="mjFeedP"><div class="row" style="justify-content:space-between;align-items:center"><h2>Ce qui s’est passé</h2><a href="#notes" class="small">Notes</a></div><ul class="list" id="mjFeed"></ul></div>
@@ -602,7 +637,7 @@ html{overflow-x:clip}
 <div class="toast" id="toast" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=2"></script>
-<script src="app.js?v=25"></script>
+<script src="app.js?v=26"></script>
 <script src="emargement.js?v=18"></script>
 <script src="questionnaire.js?v=19"></script>
 <script src="bilans.js?v=22"></script>
