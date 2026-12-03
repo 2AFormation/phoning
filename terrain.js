@@ -1,4 +1,4 @@
-// 2A Travail – émargement sur le terrain (v29, migration 42) :
+// 2A Travail – émargement sur le terrain (v29, migration 42 ; v31 : PDF demandé dès l'envoi d'une clôture faite sans réseau) :
 //  · téléphone du formateur SANS RÉSEAU : préparation avec du réseau, file d'attente chaînée gardée sur le téléphone
 //    (IndexedDB), envoi au retour du réseau par public.emg_synchroniser (au plus tard 48 h après la fin de la demi-journée) ;
 //  · cas signalés pendant la demi-journée (motifs en liste fermée, aucun détail de santé) ;
@@ -101,16 +101,20 @@ const TERRAIN = (() => {
     try {
       const { data: s } = await sb.auth.getSession(); if (!s || !s.session) return;
       const file = (await tout('file')).filter(x => x.etat === 'attente').sort((a, b) => a.rang - b.rang);
+      const djsPdf = new Set(); // v31 : demi-journées dont le PDF (clôture ou additif) est à produire tout de suite
       for (let i = 0; i < file.length; i += 40) {
         const lot = file.slice(i, i + 40).map(x => { const e = Object.assign({}, x); delete e.etat; delete e.message; delete e.cree_le; return e; });
         const r = await rpc('emg_synchroniser', { p_appareil: await appareil(), p_elements: lot });
         for (const x of (r.recus || [])) {
           const el = file.find(y => y.rang === x.rang); if (!el) continue;
           el.etat = x.etat; el.message = x.message || ''; await ecrire('file', el);
+          if (x.etat !== 'deja' && (el.sorte === 'cloture' || x.etat === 'refuse')) djsPdf.add(el.dj);
           if (x.etat === 'refuse') toast('Non retenu : ' + (x.message || 'élément refusé'));
         }
         if (!r.ok) { arret = r.message || 'Envoi arrêté.'; avertir(arret); break; }
       }
+      // v31 : comme pour une clôture en ligne, le PDF part dès la réception (sinon il attendait la tâche des 10 min)
+      for (const dj of djsPdf) sb.functions.invoke('emargement-pdf', { body: { action: 'produire', demi_journee_id: dj } }).catch(() => {});
       for (const sc of await tout('scans')) { try { await envoyerScan(sc); await effacer('scans', sc.id); toast('Scan envoyé'); } catch (e) { if (!reseau(e)) { toast('Scan refusé : ' + msgErr(e)); await effacer('scans', sc.id); } break; } }
       // ménage : éléments reçus depuis plus de 3 jours
       for (const x of await tout('file')) if (x.etat !== 'attente' && Date.now() - (x.cree_le || 0) > 3 * 864e5) await effacer('file', x.rang);
