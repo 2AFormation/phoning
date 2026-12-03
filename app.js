@@ -687,8 +687,35 @@ const fDates = f => f.dates_txt || (f.date_debut ? fr(f.date_debut) + (f.date_fi
 const fActive = f => f.statut !== 'Terminée' && f.statut !== 'Annulée';
 const fSort = (a, b) => (a.date_debut || '9999').localeCompare(b.date_debut || '9999') || (a.cree_le || '').localeCompare(b.cree_le || '');
 const fNext = f => fItems(f.id).find(i => !fOk(i));
-const LGS = ['À réserver', 'Réservé', 'Pas besoin'];
-function lgChip(f) { const s = f.logement_statut; return s === 'Réservé' ? '<span class="chip ok">Logement réservé</span>' : s === 'À réserver' ? '<span class="chip late">Logement à réserver</span>' : ''; }
+const LGT = [['hotel', 'Hôtel'], ['location', 'Location (Airbnb, gîte…)'], ['proches', 'Chez des amis ou la famille (gratuit)']];
+const lgList = f => Array.isArray(f.logements) ? f.logements : [];
+const lgAfaire = f => lgList(f).filter(x => x.type !== 'proches' && x.statut !== 'Réservé');
+function lgSync(f) { if (f.logement_statut === 'Pas besoin') return; if (lgList(f).length) f.logement_statut = lgAfaire(f).length ? 'À réserver' : 'Réservé'; }
+function lgChip(f) {
+  const s = f.logement_statut, L = lgList(f); if (s === 'Pas besoin') return '';
+  if (L.length) { const n = lgAfaire(f).length; if (!n) return '<span class="chip ok">' + (L.every(x => x.type === 'proches') ? 'Hébergés chez des proches' : 'Logement réservé') + '</span>';
+    return '<span class="chip late">' + (L.length === 1 ? 'Logement à réserver' : n + ' logement' + (n > 1 ? 's' : '') + ' sur ' + L.length + ' à réserver') + '</span>'; }
+  return s === 'Réservé' ? '<span class="chip ok">Logement réservé</span>' : s === 'À réserver' ? '<span class="chip late">Logement à réserver</span>' : '';
+}
+let lgArm = null;
+function lgItemHtml(x, i) {
+  const pro = x.type === 'proches';
+  return '<div class="lgi" data-lgi="' + i + '"><div class="row" style="justify-content:space-between;align-items:center"><b>Logement ' + (i + 1) + '</b>' + (pro ? '<span class="chip ok">Gratuit</span>' : x.statut === 'Réservé' ? '<span class="chip ok">Réservé</span>' : '<span class="chip late">À réserver</span>') + '</div>' +
+    '<div class="row"><label class="f">Arrivée<input type="date" data-k="du" value="' + esc(x.du || '') + '"></label><label class="f">Départ<input type="date" data-k="au" value="' + esc(x.au || '') + '"></label></div>' +
+    '<label class="f">Type<select data-k="type">' + LGT.map(([v, l]) => '<option value="' + v + '"' + (x.type === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
+    '<label class="f">' + (pro ? 'Chez qui' : 'Lieu ou nom') + '<input data-k="lieu" value="' + esc(x.lieu || '') + '" placeholder="' + (pro ? 'Prénom, ville' : 'Hôtel ou gîte, adresse') + '"></label>' +
+    (pro ? '<p class="small muted" style="margin:0">Rien à réserver ni à payer : ce logement compte comme réglé.</p>' :
+      '<div class="row seg lgst"><button type="button" data-lgst="À réserver" aria-pressed="' + (x.statut !== 'Réservé') + '">À réserver</button><button type="button" data-lgst="Réservé" aria-pressed="' + (x.statut === 'Réservé') + '">✓ Réservé</button></div>' +
+      '<div class="row"><label class="f">Prix indicatif (€)<input data-k="prix" inputmode="decimal" value="' + (+x.prix ? esc(String(+x.prix).replace('.', ',')) : '') + '"></label><label class="f">Réservé par<select data-k="par"><option value="">—</option>' + pourOptions(x.par) + '</select></label></div>') +
+    '<label class="f">Infos (n° de réservation, contact, code d’accès…)<textarea data-k="infos" rows="2">' + esc(x.infos || '') + '</textarea></label>' +
+    '<div class="row" style="justify-content:flex-end"><button type="button" class="small" data-lgdel="' + i + '">' + (lgArm === i ? 'Confirmer la suppression' : 'Supprimer ce logement') + '</button></div></div>';
+}
+function lgListHtml(f) {
+  if (f.logement_statut === 'Pas besoin') return '<p class="muted small" style="margin:0">Pas de logement pour cette formation.</p>';
+  const L = lgList(f);
+  return L.map(lgItemHtml).join('') + (!L.length && f.logement_infos ? '<p class="small" style="margin:0;white-space:pre-wrap"><b>Ancienne saisie :</b> ' + esc(f.logement_infos) + '</p>' : '') +
+    '<button type="button" id="f_lgadd">+ Ajouter un logement</button><p class="small muted" style="margin:0">Une ligne par séjour. Le prix payé se note dans Dépenses, avec le justificatif.</p>';
+}
 
 // ---------- dépenses de chaque formation (justificatifs dans le stockage privé « justificatifs »)
 let DE = [], DEP_OK = false, fTab = 'infos', depArm = null, soldeArm = null;
@@ -1234,8 +1261,8 @@ function fCardRender() {
     '<div data-ft="etapes" class="ftab"><div id="f_scan">' + scanHtml(f) + '</div><ul class="list" id="fItems"></ul>' +
     '<div class="row"><label class="f" style="flex:3 1 220px">Ajouter une étape<input id="f_new" autocomplete="off"></label><button id="f_addi">Ajouter</button></div></div>' +
     '<div data-ft="logement" class="ftab lg"><div class="row" style="justify-content:space-between;align-items:center"><h3>Logement</h3><span id="f_lgc">' + lgChip(f) + '</span></div>' +
-      '<div class="row seg" id="f_lgs">' + LGS.map(s => '<button type="button" data-lg="' + s + '" aria-pressed="' + ((f.logement_statut || 'À réserver') === s) + '">' + (s === 'Réservé' ? '✓ ' : '') + s + '</button>').join('') + '</div>' +
-      '<label class="f">Infos de réservation<textarea id="f_lgi" rows="3" placeholder="Hôtel ou gîte, adresse, nuits du … au …, prix, n° de réservation, qui a réservé">' + esc(f.logement_infos || '') + '</textarea></label>' +
+      '<div class="row seg" id="f_lgs"><button type="button" data-lgb="0" aria-pressed="' + (f.logement_statut !== 'Pas besoin') + '">Logement à prévoir</button><button type="button" data-lgb="1" aria-pressed="' + (f.logement_statut === 'Pas besoin') + '">Pas besoin</button></div>' +
+      '<div id="f_lgl" class="lgl">' + lgListHtml(f) + '</div>' +
       '<div class="muted small" id="f_lgp">' + (f.logement_par ? 'Mis à jour par ' + esc(f.logement_par) : '') + '</div>' +
       '<div class="small" id="f_lgd">' + lgDepHtml(f) + '</div></div>' +
     '<div data-ft="depenses" class="ftab" id="f_dep"></div>' +
@@ -1247,9 +1274,17 @@ function fCardRender() {
   $('fItems').innerHTML = fItemsHtml(f); renderDepenses(f); fTabShow(); if (fTab === 'emarg') fEmg(f); if (fTab === 'bilans') fBil(f); if (fTab === 'convoc') fCnv(f); if (fTab === 'deroule') fDer(f);
   $('fCard').onclick = e => { const g = e.target.closest('[data-ft-go]'); if (g) { fTab = g.dataset.ftGo; fTabShow(); if (fTab === 'emarg') fEmg(f); else if (typeof EMG !== 'undefined') EMG.quitter(); if (fTab === 'bilans') fBil(f); else if (typeof BIL !== 'undefined') BIL.quitter(); if (fTab === 'convoc') fCnv(f); else if (typeof CNV !== 'undefined') CNV.quitter(); if (fTab === 'deroule') fDer(f); else if (typeof DER !== 'undefined') DER.quitter(); } };
   $('f_close').onclick = () => { if (typeof EMG !== 'undefined') EMG.quitter(); if (typeof BIL !== 'undefined') BIL.quitter(); if (typeof CNV !== 'undefined') CNV.quitter(); if (typeof DER !== 'undefined') DER.quitter(); fOpen = null; renderFormations(); };
-  const lgSave = async msg => { f.logement_infos = $('f_lgi').value.trim(); f.logement_par = me.prenom; f.maj = nowIso(); $('f_lgc').innerHTML = lgChip(f); $('f_lgp').textContent = 'Mis à jour par ' + me.prenom; if (await persist({ table: 'formations', op: 'upsert', row: { ...f } }) && msg) toast(msg); };
-  $('f_lgs').onclick = e => { const b = e.target.closest('[data-lg]'); if (!b) return; f.logement_statut = b.dataset.lg; $('f_lgs').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); lgSave(f.logement_statut === 'Réservé' ? 'Logement noté comme réservé' : 'Logement : ' + f.logement_statut.toLowerCase()); };
-  $('f_lgi').onchange = () => lgSave('Infos du logement enregistrées');
+  const lgSave = async msg => { lgSync(f); f.logement_par = me.prenom; f.maj = nowIso(); $('f_lgc').innerHTML = lgChip(f); $('f_lgp').textContent = 'Mis à jour par ' + me.prenom; if (await persist({ table: 'formations', op: 'upsert', row: { ...f } }) && msg) toast(msg); };
+  const lgRedraw = () => { $('f_lgl').innerHTML = lgListHtml(f); $('f_lgs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.lgb === '1') === (f.logement_statut === 'Pas besoin'))); };
+  const lgItems = () => (f.logements = lgList(f).map(x => ({ ...x })));
+  $('f_lgs').onclick = e => { const b = e.target.closest('[data-lgb]'); if (!b) return; f.logement_statut = b.dataset.lgb === '1' ? 'Pas besoin' : 'À réserver'; lgArm = null; lgRedraw(); lgSave(b.dataset.lgb === '1' ? 'Noté : pas de logement' : 'Logement à prévoir'); };
+  $('f_lgl').onclick = e => {
+    if (e.target.closest('#f_lgadd')) { const L = lgItems(), last = L[L.length - 1]; L.push({ id: uid(), du: (last && last.au) || dateOnly(f.date_debut) || '', au: '', type: 'hotel', lieu: '', statut: 'À réserver', prix: null, par: me.prenom || '', infos: '' }); lgArm = null; lgRedraw(); lgSave('Logement ajouté'); return; }
+    const st = e.target.closest('[data-lgst]'); if (st) { const i = +st.closest('[data-lgi]').dataset.lgi, L = lgItems(); L[i].statut = st.dataset.lgst; lgRedraw(); lgSave(st.dataset.lgst === 'Réservé' ? 'Logement noté comme réservé' : 'Logement à réserver'); return; }
+    const d = e.target.closest('[data-lgdel]'); if (d) { const i = +d.dataset.lgdel; if (lgArm !== i) { lgArm = i; lgRedraw(); return; } lgArm = null; const L = lgItems(); L.splice(i, 1); lgRedraw(); lgSave('Logement supprimé'); }
+  };
+  $('f_lgl').onchange = e => { const el = e.target.closest('[data-k]'), it = el && el.closest('[data-lgi]'); if (!it) return; const i = +it.dataset.lgi, k = el.dataset.k, L = lgItems();
+    L[i][k] = k === 'prix' ? ((v => v > 0 ? Math.round(v * 100) / 100 : null)(num(el.value))) : el.value; if (k === 'type') { if (el.value === 'proches') { L[i].prix = null; } lgRedraw(); } lgSave('Logement enregistré'); };
   fSuiviInit(f);
   $('f_save').onclick = async () => { const d1 = $('f_d1').value, d2 = $('f_d2').value; Object.assign(f, { intitule: $('f_int').value.trim() || f.intitule, client: $('f_cli').value.trim(), dates_txt: $('f_dt').value.trim(), date_debut: d1 || null, date_fin: d2 || null, lieu: $('f_lieu').value.trim(), code_session: $('f_code').value.trim().toUpperCase() || null, participants: $('f_part').value.trim(), responsable: $('f_resp').value, statut: $('f_stat').value, notes: $('f_notes').value.trim(), logement_infos: $('f_lgi').value.trim(), maj: nowIso() }); if (await persist({ table: 'formations', op: 'upsert', row: { ...f } })) toast('Enregistré'); };
   $('f_del').onclick = async () => { if (!arm) { arm = true; $('f_del').textContent = 'Confirmer la suppression'; return; } FO = FO.filter(x => x.id !== f.id); FI = FI.filter(i => i.formation_id !== f.id); fOpen = null; renderFormations(); await persist({ table: 'formations', op: 'delete', key: 'id', val: f.id }); };
