@@ -1,6 +1,7 @@
 // Garde l'interface en cache pour un démarrage rapide ; les données passent toujours par le réseau.
-const CACHE = 'phoning-v28';
-const FILES = ['./', './index.html', './app.js', './config.js', './departements.txt', './manifest.webmanifest', './icone-192.png', './icone-512.png', './emargement.js', './questionnaire.js', './bilans.js', './convocations.js', './deroule.js'];
+// v29 : la bibliothèque Supabase est servie par le site (plus de CDN) pour que l'appli démarre sans réseau (émargement sur le terrain).
+const CACHE = 'phoning-v29';
+const FILES = ['./', './index.html', './app.js', './config.js', './departements.txt', './manifest.webmanifest', './icone-192.png', './icone-512.png', './emargement.js', './questionnaire.js', './bilans.js', './convocations.js', './deroule.js', './supabase-2.45.4.js', './hl_noyau.js', './terrain.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {
