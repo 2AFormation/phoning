@@ -51,8 +51,40 @@ $('logout').addEventListener('click', async () => { await sb.auth.signOut(); loc
 sb.auth.onAuthStateChange((ev, session) => {
   if (ev === 'PASSWORD_RECOVERY') recovering = true;
   if (recovering && session) { $('appZone').hidden = true; $('loginZone').hidden = false; $('loginForm').hidden = true; $('newPassForm').hidden = false; return; }
-  if (session && !started) boot(); else if (!session) { started = false; showLogin(); }
+  if (session && !started) boot();
+  else if (!session) {
+    started = false;
+    // v30 : sans réseau, une connexion expirée ne peut pas être renouvelée (la session reste gardée sur le téléphone) :
+    // on ouvre l'émargement sans réseau au lieu de l'écran de connexion ; tout repart quand le réseau revient.
+    if (ev !== 'SIGNED_OUT' && (navigator.onLine === false || jetonGarde())) demarrageSansReseau(); else showLogin();
+  }
 });
+
+// ---------- v30 : démarrage sans réseau (émargement sur le terrain)
+// Sans réseau, les données de l'appli ne peuvent pas se charger : seul l'émargement préparé sur ce téléphone
+// (terrain.js, IndexedDB) reste utilisable. Les éléments faits sans réseau partent tout seuls au retour du réseau.
+let emgPret = false, sansReseau = false;
+const emgOptions = () => ({ sb, toast, esc, $, apresChargement: () => { const v = curView(); if (v === 'accueil') renderMonJour(); if (v === 'formations' && !fOpen) renderFormations(); } });
+function emgDemarrer() { // une seule fois (terrain.js pose ses écouteurs « online » et son envoi toutes les 30 s)
+  if (typeof EMG === 'undefined') return;
+  if (!emgPret) { emgPret = true; EMG.init(emgOptions()); } else EMG.majOnglet();
+}
+function jetonGarde() { try { return Object.keys(localStorage).some(k => /^sb-.+-auth-token$/.test(k)); } catch (e) { return false; } }
+function demarrageSansReseau() {
+  sansReseau = true;
+  $('loginZone').hidden = true; $('appZone').hidden = false;
+  emgDemarrer();
+  const s = $('status'); s.hidden = false;
+  s.innerHTML = '<b>Pas de réseau</b><br>Les données de l’appli ne peuvent pas se charger. L’émargement préparé sur ce téléphone reste utilisable.' +
+    (typeof TERRAIN !== 'undefined' ? '<div class="row" style="margin-top:10px;gap:8px"><button class="primary" id="hlGo">Émargement sans réseau</button><button id="hlRe">Réessayer</button></div>' : '<div class="row" style="margin-top:10px"><button id="hlRe">Réessayer</button></div>');
+  if ($('hlGo')) $('hlGo').onclick = () => TERRAIN.ecranHorsLigne();
+  $('hlRe').onclick = () => location.reload();
+}
+// retour du réseau après un démarrage sans réseau : on recharge seulement si aucun écran d'émargement n'est ouvert
+// (les éléments en attente partent d'abord, par terrain.js)
+window.addEventListener('online', () => { if (sansReseau) setTimeout(() => { if (!document.querySelector('.emg-plein')) location.reload(); }, 4000); });
+// connexion expirée et pas de réseau : le renouvellement réessaie sans fin et rien ne s'affiche ; au bout de 3 s, on ouvre l'émargement sans réseau
+setTimeout(() => { if (!started && !sansReseau && $('appZone').hidden && $('loginZone').hidden && (navigator.onLine === false || jetonGarde())) demarrageSansReseau(); }, 3000);
 
 // ---------- données
 const C = {}; let ALL = [], A = {}, MEMBRES = {}, me = { email: '', prenom: '' }, CLI = [], INFOS = {};
@@ -132,7 +164,7 @@ async function boot() {
     CLI = cli; inf.forEach(i => INFOS[i.cle] = i.valeur);
     await loadNumeros(); await loadCampagne(); await loadTravail(); await loadDepenses(); await loadReglages(); syncChip(); flush();
     status(''); initViews();
-    if (typeof EMG !== 'undefined') EMG.init({ sb, toast, esc, $, apresChargement: () => { const v = curView(); if (v === 'accueil') renderMonJour(); if (v === 'formations' && !fOpen) renderFormations(); } }); // émargement (emargement.js) : fiche formation + page #emargement
+    emgDemarrer(); // émargement (emargement.js) : fiche formation + page #emargement ; v30 : une seule mise en route, même après un démarrage sans réseau
     if (typeof BIL !== 'undefined') BIL.init({ sb, toast, esc, $ }); // bilans de formation (bilans.js) : sous-onglet « Bilans » de la fiche formation
     if (typeof CNV !== 'undefined') CNV.init({ sb, toast, esc, $ }); // convocations (convocations.js) : sous-onglet « Convocations » de la fiche formation
     if (typeof DER !== 'undefined') DER.init({ sb, toast, esc, $ }); // déroulé formateurs (deroule.js) : sous-onglet « Déroulé » de la fiche formation
@@ -150,7 +182,10 @@ async function boot() {
       if (p.eventType === 'DELETE') delete KA[p.old.cible_id]; else KA[p.new.cible_id] = kFromRow(p.new);
       refreshCurrent();
     }).subscribe();
-  } catch (e) { status('Les données ne peuvent pas être chargées pour le moment. Vérifiez la connexion internet puis rechargez la page.'); }
+  } catch (e) {
+    if (isNet(e)) { started = false; demarrageSansReseau(); } // v30 : sans réseau, l'émargement préparé reste accessible
+    else status('Les données ne peuvent pas être chargées pour le moment. Vérifiez la connexion internet puis rechargez la page.');
+  }
 }
 
 // ---------- vues
