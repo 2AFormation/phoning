@@ -1,4 +1,5 @@
-// 2A Travail – émargement sur le terrain (v29, migration 42 ; v31 : PDF demandé dès l'envoi d'une clôture faite sans réseau) :
+// 2A Travail – émargement sur le terrain (v29, migration 42 ; v31 : PDF demandé dès l'envoi d'une clôture faite sans réseau ;
+//  v32 : liste préparée effacée du téléphone 48 h après la dernière demi-journée) :
 //  · téléphone du formateur SANS RÉSEAU : préparation avec du réseau, file d'attente chaînée gardée sur le téléphone
 //    (IndexedDB), envoi au retour du réseau par public.emg_synchroniser (au plus tard 48 h après la fin de la demi-journée) ;
 //  · cas signalés pendant la demi-journée (motifs en liste fermée, aucun détail de santé) ;
@@ -118,6 +119,12 @@ const TERRAIN = (() => {
       for (const sc of await tout('scans')) { try { await envoyerScan(sc); await effacer('scans', sc.id); toast('Scan envoyé'); } catch (e) { if (!reseau(e)) { toast('Scan refusé : ' + msgErr(e)); await effacer('scans', sc.id); } break; } }
       // ménage : éléments reçus depuis plus de 3 jours
       for (const x of await tout('file')) if (x.etat !== 'attente' && Date.now() - (x.cree_le || 0) > 3 * 864e5) await effacer('file', x.rang);
+      // v32 : liste préparée effacée 48 h après la dernière demi-journée (fin du délai d'envoi), une fois plus rien en attente
+      const resteDj = new Set((await tout('file')).filter(x => x.etat === 'attente').map(x => x.dj));
+      for (const p of await tout('preps')) {
+        const djs = p.demi_journees || [];
+        if (djs.length && djs.every(d => Date.parse(d.fin_hors_ligne) < Date.now() && !resteDj.has(d.id))) await effacer('preps', p.sid);
+      }
       if (!silence && file.length) toast('Éléments faits sans réseau envoyés');
     } catch (e) { if (!silence && !reseau(e)) toast(msgErr(e)); }
     finally { envoi = false; pastille(); }
