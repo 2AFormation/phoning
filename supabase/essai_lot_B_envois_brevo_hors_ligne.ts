@@ -1,4 +1,4 @@
-// Essai hors ligne de envois-brevo v6 : Brevo et la base sont simulés, aucun appel réseau réel.
+// Essai hors ligne de envois-brevo v7 : Brevo et la base sont simulés, aucun appel réseau réel.
 const vraiFetch = globalThis.fetch;
 const sha = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))).map((x) => x.toString(16).padStart(2, "0")).join("");
 const mail = async (objet: string, texte: string, dest: string | null, cci: string | null) => ({ objet, texte, modeles: "m", sha_texte: await sha(objet + "\n" + texte), destinataire: dest, cci });
@@ -98,6 +98,7 @@ ev.push({ messageId: "<m3x@smtp-relay.mailin.fr>", email: "2aa.formation@gmail.c
 reset({ role: "admin", adresses: adr, evenements: ev });
 r = await appel({ action: "froid_remise", session_id: SID });
 const rem2 = rpcs.find((x) => x.nom === "bil_srv_froid_remise")?.args.p_compte;
+verif(/^Suppression du journal Brevo .* demandée 24 h/.test(r.j.note || "") && !/supprimé/.test(r.j.note || ""), "remise : note « suppression demandée » " + r.j.note);
 verif(r.s === 200 && rem2?.delivre === 4 && rem2?.en_cours === 0 && rem2?.rejete === 0, "remise anonyme : 4 délivrés, 0 en cours " + JSON.stringify(rem2));
 // un mail encore en route (seulement « requests ») reste « en cours » ; un rejet l'emporte sur « delivered »
 reset({ role: "admin", adresses: adr, evenements: [{ messageId: "<p@s>", email: "s1@x.fr", event: "requests" }, { messageId: "<q@s>", email: "s2@x.fr", event: "delivered" }, { messageId: "<q@s>", email: "s2@x.fr", event: "softBounces" }, { messageId: "Anonymised", email: "Anonymised", event: "opened" }] });
@@ -117,6 +118,8 @@ verif(r.s === 403 && deletes.length === 0, "purge : mauvaise clé refusée");
 r = await appel({ action: "purger_journal" }, { Authorization: "Bearer anon", "x-cle-purge": "c".repeat(40) });
 const pur = rpcs.find((x) => x.nom === "bil_srv_froid_ids_purges")?.args.p_ids;
 verif(r.s === 200 && deletes.length === 2 && deletes[0].endsWith("%3C1%40smtp%3E") && pur?.length === 1 && r.j.absents === 1, "purge : identifiant encodé, 404 non noté purgé " + JSON.stringify(r.j));
+// v7 : la réponse dit « suppression demandée », jamais « purgé » (Brevo répond 204 sans supprimer, constaté le 29/11/2026)
+verif(r.j.suppressions_demandees === 1 && r.j.a_traiter === 2 && !("purges" in r.j) && !("a_purger" in r.j), "purge : réponse en « suppressions demandées » " + JSON.stringify(r.j));
 
 // 8. lot A : copie cachée des convocations désormais anonyme
 const src = await Deno.readTextFile("./functions/envois-brevo/index.ts");
