@@ -2,7 +2,8 @@
 // v29 : la bibliothèque Supabase est servie par le site (plus de CDN) pour que l'appli démarre sans réseau (émargement sur le terrain).
 // v30 : copies fraîches à l'installation ; sans réseau, un fichier demandé avec « ?v=… » est retrouvé dans le cache.
 // v31 : terrain.js demande le PDF de clôture dès l'envoi de la file.
-const CACHE = 'phoning-v32';
+// v33 : bilans.js (lot B) dit « suppression demandée à Brevo » au lieu de « journal Brevo supprimé ».
+const CACHE = 'phoning-v33';
 const FILES = ['./', './index.html', './app.js', './config.js', './departements.txt', './manifest.webmanifest', './icone-192.png', './icone-512.png', './emargement.js', './questionnaire.js', './bilans.js', './convocations.js', './deroule.js', './supabase-2.45.4.js', './hl_noyau.js', './terrain.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x))))); self.clients.claim(); });

@@ -379,7 +379,7 @@ const BIL = (() => {
   const EVT = { froid_prepare: 'Préparation', froid_adresses_papier: 'Adresses du papier saisies', froid_feuille_detruite: 'Feuille papier détruite',
     froid_effacement_demande: 'Adresse effacée sur demande', froid_test: 'Test demandé', froid_test_envoye: 'Test envoyé au Gmail', froid_test_echec: 'Échec du test',
     ouverture: 'Questionnaires ouverts', froid_envoi: 'Envoi', froid_envoi_erreur: 'Erreur pendant l’envoi', froid_recap_envoye: 'Récapitulatif envoyé au Gmail',
-    froid_recap_echec: 'Échec du récapitulatif', froid_remise: 'Remise relevée', froid_journal_brevo_purge: 'Journal Brevo supprimé',
+    froid_recap_echec: 'Échec du récapitulatif', froid_remise: 'Remise relevée', froid_journal_brevo_purge: 'Suppression demandée à Brevo',
     froid_ids_brevo_effaces: 'Identifiants Brevo effacés', froid_effacement_6_mois: 'Adresses effacées (6 mois)', froid_pdf_produit: 'Bilan à froid produit',
     froid_pdf_mail_envoye: 'Bilan à froid envoyé au Gmail', froid_pdf_mail_echec: 'Bilan à froid non envoyé par mail', froid_pdf_echec: 'Échec du bilan à froid' };
   // détail du journal : seulement les nombres et les mots courts (jamais d'empreinte, de chemin ni d'identifiant)
@@ -421,7 +421,7 @@ const BIL = (() => {
           '<p class="small" style="margin-top:10px"><b>Documents contrôlés par</b> <label><input type="radio" name="fPar" value="Antoine"> Antoine</label> <label><input type="radio" name="fPar" value="Alexandre"> Alexandre</label></p>' +
           '<div class="row" style="align-items:center"><button class="primary" id="fEnv"' + (peut ? '' : ' disabled') + '>' + (env.envoye_le ? 'Nouvel essai' : 'Envoyer') + '</button>' +
           (peut ? '' : '<span class="muted small">' + (env.en_cours ? 'Envoi en cours.' : 'Bloqué : ' + F.rouges + ' contrôle(s) rouge(s).') + '</span>') + '</div><div id="fConf" hidden></div><div id="fRes"></div></div>';
-        if (env.envoye_le) h += '<div class="panel"><h3>Remise des mails</h3><p class="muted small">À relever dans les 24 h qui suivent l’envoi : le journal Brevo des mails aux stagiaires est ensuite supprimé.</p><div class="row"><button id="fRem">Vérifier la remise</button></div><div id="fRemRes" class="small" style="margin-top:6px"></div></div>';
+        if (env.envoye_le) h += '<div class="panel"><h3>Remise des mails</h3><p class="muted small">À relever dans les 24 h qui suivent l’envoi : la suppression du journal Brevo des mails aux stagiaires est ensuite demandée.</p><div class="row"><button id="fRem">Vérifier la remise</button></div><div id="fRemRes" class="small" style="margin-top:6px"></div></div>';
       }
     }
     // réponses et clôture
