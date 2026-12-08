@@ -1,4 +1,4 @@
-// 2A Formation – fonction serveur « envois-brevo » v6
+// 2A Formation – fonction serveur « envois-brevo » v7
 // Lot A (convocations)
 //  action "test"    {session_id, preparation_id}          : le mail exact, marqué [TEST], envoyé seulement à 2aa.formation@gmail.com
 //  action "envoyer" {session_id, preparation_id, motif?}  : envoi à l'interlocuteur (Alexandre seulement), copie cachée au Gmail,
@@ -12,9 +12,12 @@
 //  action "froid_remise"   {session_id}                   : remise des M2 et du M3, enregistrée en nombres seulement
 //                                                           (v6 : seuls les événements de remise comptent ; les ouvertures anonymes,
 //                                                           dont Brevo masque l'identifiant de message, ne forment plus de faux « en cours »)
-//  action "purger_journal" {}  + en-tête x-cle-purge      : suppression du journal Brevo des M2 (tâche du matin, pg_net, clé dans Vault)
+//  action "purger_journal" {}  + en-tête x-cle-purge      : demande à Brevo de supprimer le journal des M2 (tâche du matin, pg_net, clé dans Vault)
+//                                                           (v7 : Brevo répond « supprimé » sans rien supprimer, constaté le 29/11/2026 ;
+//                                                           le journal reste 1 mois, règle de conservation du compte : on écrit donc
+//                                                           « suppression demandée », jamais « purgé »)
 // Tout est revérifié ici et par la base : rien n'est cru sur parole venant de l'écran. Rien ne part sans le clic d'Alexandre
-// (aucune action d'envoi n'est appelée par une tâche programmée : la tâche du matin ne fait que purger).
+// (aucune action d'envoi n'est appelée par une tâche programmée : la tâche du matin ne fait que demander la suppression du journal).
 // Expéditeur formation@2aformation.com, réponse vers 2aa.formation@gmail.com, texte seul.
 // Brevo ajoute un pixel d'ouverture et réécrit les liens : contactPixelTrackingConsent=false rend le suivi anonyme.
 // Il est obligatoire sur CHAQUE destinataire (to, cc, bcc) : brevo() refuse d'envoyer sinon (décision 1 du 22/11/2026).
@@ -95,7 +98,7 @@ async function brevo(corps: Obj) {
 // =====================================================================
 const BUDGET_MS = 100_000;   // au-delà, l'envoi s'arrête proprement : les adresses restantes partiront au nouvel essai
 const PARALLELE = 4;         // mails envoyés en même temps
-const PURGE_HEURES = 24;     // le journal Brevo d'un M2 est supprimé après 24 h (le temps de relever la remise)
+const PURGE_HEURES = 24;     // suppression du journal Brevo d'un M2 demandée après 24 h (le temps de relever la remise)
 const tagM2 = (sid: string) => "froid-m2-" + sid, tagM3 = (sid: string) => "froid-m3-" + sid;
 const REJETS = ["hardBounces", "softBounces", "bounces", "blocked", "invalid", "error"];
 // Événements qui disent si un mail est arrivé. Les ouvertures et les clics n'en font pas partie : avec le suivi anonyme,
@@ -157,7 +160,7 @@ async function froid(action: string, b: Obj, moi: Obj, par: string): Promise<Res
     // un seul M3 par session : s'il y avait plusieurs identifiants, le plus défavorable l'emporte
     compte.etablissement = !m3.length ? "inconnu" : m3.includes("rejete") ? "rejete" : m3.includes("en_cours") ? "en_cours" : "delivre";
     await rpc("bil_srv_froid_remise", { p_session: sid, p_compte: compte, p_par: par });
-    return json({ ok: true, ...compte, note: "Journal Brevo des mails aux stagiaires supprimé " + PURGE_HEURES + " h après l’envoi : relever la remise avant." });
+    return json({ ok: true, ...compte, note: "Suppression du journal Brevo des mails aux stagiaires demandée " + PURGE_HEURES + " h après l’envoi : relever la remise avant." });
   }
 
   // ---- froid_envoyer : seulement après le clic d'Alexandre, case « Documents contrôlés par » cochée ----
@@ -246,7 +249,8 @@ async function froid(action: string, b: Obj, moi: Obj, par: string): Promise<Res
     etablissement: m3 ? "envoyé" : m3_echec ? "à refaire" : "déjà envoyé", recap, alerte: arret ? ARRETS[arret] : null });
 }
 
-// Tâche du matin (pg_net) : supprime dans Brevo le journal des M2 de plus de 24 h. Aucune adresse ne transite :
+// Tâche du matin (pg_net) : demande à Brevo de supprimer le journal des M2 de plus de 24 h. Une réponse 2xx ne prouve pas
+// la suppression (constaté le 29/11/2026) : elle est notée « suppression demandée ». Aucune adresse ne transite :
 // seuls les identifiants de message sont gardés en base (bilans.froid_brevo_ids, effacés à 3 jours).
 async function purgerJournal(req: Request): Promise<Response> {
   const cle = req.headers.get("x-cle-purge") || "";
@@ -259,11 +263,11 @@ async function purgerJournal(req: Request): Promise<Response> {
     const r = await fetch("https://api.brevo.com/v3/smtp/log/" + encodeURIComponent(x.message_id), { method: "DELETE", headers: { "api-key": BREVO, accept: "application/json" } });
     await r.body?.cancel();
     if (r.ok) faits.push(x.id);
-    else if (r.status === 404) absents++;   // non noté comme purgé : visible dans la trace de la tâche quotidienne (sans_purge_brevo)
+    else if (r.status === 404) absents++;   // non noté comme demandé : visible dans la trace de la tâche quotidienne (sans_demande_brevo)
     else echecs++;
   }
   const notes = faits.length ? await rpc("bil_srv_froid_ids_purges", { p_ids: faits }) : 0;
-  return json({ ok: true, a_purger: ids.length, purges: notes, absents, echecs });
+  return json({ ok: true, a_traiter: ids.length, suppressions_demandees: notes, absents, echecs });
 }
 
 Deno.serve(async (req) => {
